@@ -80,7 +80,7 @@ public final class PolarixSocialClient {
 
                 // The Microsoft access token is passed only to Minecraft's own session service.
                 // It is never included in any request to POLARIX/Supabase.
-                mc.getMinecraftSessionService().joinServer(uuid, user.getAccessToken(), serverId);
+                joinMinecraftSession(uuid, user.getAccessToken(), serverId);
 
                 JsonObject verifyRequest = new JsonObject();
                 verifyRequest.addProperty("action", "verify");
@@ -97,6 +97,25 @@ public final class PolarixSocialClient {
                 connecting = false;
             }
         });
+    }
+
+
+    private static void joinMinecraftSession(UUID uuid, String accessToken, String serverId)
+            throws IOException, InterruptedException {
+        JsonObject proof = new JsonObject();
+        proof.addProperty("accessToken", accessToken);
+        proof.addProperty("selectedProfile", uuid.toString().replace("-", ""));
+        proof.addProperty("serverId", serverId);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                        "https://sessionserver.mojang.com/session/minecraft/join"))
+                .timeout(Duration.ofSeconds(20))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(proof.toString(), StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() != 204) {
+            throw new IOException("Minecraft account verification failed (HTTP " + response.statusCode() + ").");
+        }
     }
 
     public static CompletableFuture<JsonObject> request(String action, JsonObject payload) {
