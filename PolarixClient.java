@@ -4,6 +4,10 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -17,6 +21,7 @@ public final class PolarixClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PolarixScreen.preload();
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("polarix", "main_hud"), PolarixClient::renderHud);
 
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.polarix.open_menu",
@@ -42,6 +47,55 @@ public final class PolarixClient implements ClientModInitializer {
                 }
             }
         });
+    }
+
+    private static void renderHud(GuiGraphics g, net.minecraft.client.DeltaTracker tickCounter) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.screen != null) return;
+
+        int white = 0xFFEAF8FF;
+        int muted = 0xFFB8DDF2;
+
+        if (PolarixScreen.showKeystrokes()) {
+            int x = 10, y = 10, size = 20, gap = 3;
+            drawKey(g, x + size + gap, y, size, "W", mc.options.keyUp.isDown());
+            drawKey(g, x, y + size + gap, size, "A", mc.options.keyLeft.isDown());
+            drawKey(g, x + size + gap, y + size + gap, size, "S", mc.options.keyDown.isDown());
+            drawKey(g, x + (size + gap) * 2, y + size + gap, size, "D", mc.options.keyRight.isDown());
+            drawKey(g, x, y + (size + gap) * 2, size * 2 + gap, "SPACE", mc.options.keyJump.isDown());
+            drawKey(g, x + (size + gap) * 2, y + (size + gap) * 2, size, "SHIFT", mc.options.keyShift.isDown());
+        }
+
+        if (PolarixScreen.showFps()) {
+            String fps = "FPS " + mc.getFps();
+            int width = mc.getWindow().getGuiScaledWidth();
+            int textWidth = mc.font.width(fps);
+            g.fill(width - textWidth - 18, 10, width - 8, 25, 0xA90A2945);
+            g.drawString(mc.font, fps, width - textWidth - 13, 14, white, false);
+        }
+
+        if (PolarixScreen.showCoordinates()) {
+            String coords = String.format(java.util.Locale.ROOT, "XYZ  %d  %d  %d",
+                    mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ());
+            g.fill(8, mc.getWindow().getGuiScaledHeight() - 23,
+                    mc.font.width(coords) + 18, mc.getWindow().getGuiScaledHeight() - 8, 0xA90A2945);
+            g.drawString(mc.font, coords, 13, mc.getWindow().getGuiScaledHeight() - 19, white, false);
+        }
+
+        if (PolarixScreen.showCombatInfo()) {
+            String armor = "ARMOR  " + mc.player.getArmor();
+            String effects = "EFFECTS  " + mc.player.getActiveEffects().size();
+            g.fill(8, 86, 112, 124, 0xA90A2945);
+            g.drawString(mc.font, armor, 13, 91, muted, false);
+            g.drawString(mc.font, effects, 13, 106, muted, false);
+        }
+    }
+
+    private static void drawKey(GuiGraphics g, int x, int y, int w, String label, boolean pressed) {
+        int fill = pressed ? 0xE83D83AC : 0xB80A2945;
+        g.fill(x, y, x + w, y + 20, fill);
+        g.fill(x, y, x + w, y + 1, pressed ? 0xFFB7F0FF : 0xFF69C9F2);
+        g.drawCenteredString(Minecraft.getInstance().font, label, x + w / 2, y + 6, 0xFFEAF8FF);
     }
 
     private static void renderTitleBackground(Screen screen, GuiGraphics g,
