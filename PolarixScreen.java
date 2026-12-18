@@ -1,7 +1,9 @@
+
 package gg.arkogtag.polarix;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class PolarixScreen extends Screen {
@@ -9,7 +11,10 @@ public final class PolarixScreen extends Screen {
     private static final int PANEL_EDGE = 0xFF397FB5;
     private static final int ICE = 0xFF9ADFFF;
     private static final int WHITE = 0xFFEAF8FF;
-    private static final String[] TABS = {"Combat", "Visuals", "HUD", "Modes", "Settings"};
+
+    private static final String[] TABS = {
+        "Combat", "Visuals", "HUD", "Modes", "Settings"
+    };
 
     private int selectedTab = 1;
     private boolean snowEnabled = true;
@@ -24,6 +29,7 @@ public final class PolarixScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
+
         int panelWidth = Math.min(440, this.width - 24);
         int panelHeight = 286;
         int left = (this.width - panelWidth) / 2;
@@ -31,6 +37,7 @@ public final class PolarixScreen extends Screen {
 
         int alpha = Math.max(90, Math.min(245, menuOpacity * 255 / 100));
         int panelColor = (alpha << 24) | 0x00102B46;
+
         graphics.fill(left, top, left + panelWidth, top + panelHeight, panelColor);
         graphics.fill(left, top, left + panelWidth, top + 2, PANEL_EDGE);
         graphics.fill(left, top, left + 2, top + panelHeight, PANEL_EDGE);
@@ -43,22 +50,30 @@ public final class PolarixScreen extends Screen {
 
         int tabGap = 5;
         int tabWidth = (panelWidth - 40 - tabGap * 4) / 5;
+
         for (int i = 0; i < TABS.length; i++) {
             int x = left + 20 + i * (tabWidth + tabGap);
             drawTab(graphics, x, top + 59, tabWidth, TABS[i], selectedTab == i);
         }
+
         graphics.fill(left + 20, top + 91, left + panelWidth - 20, top + 92, 0x664F91C4);
+
         drawSelectedPage(graphics, left, top, panelWidth);
-        if (snowEnabled) drawSnow(graphics, left, top, panelWidth, panelHeight);
+
+        if (snowEnabled) {
+            drawSnow(graphics, left, top, panelWidth, panelHeight);
+        }
 
         graphics.drawString(this.font, "Made by @Arkogtag", left + 20, top + panelHeight - 23, 0xFF9CCBE8, false);
         graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF789BB5, false);
+
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private void drawSelectedPage(GuiGraphics g, int left, int top, int width) {
         int x = left + 22;
         int y = top + 109;
+
         switch (selectedTab) {
             case 0 -> {
                 heading(g, "Combat", x, y);
@@ -112,17 +127,26 @@ public final class PolarixScreen extends Screen {
 
     private void drawTab(GuiGraphics g, int x, int y, int width, String label, boolean selected) {
         g.fill(x, y, x + width, y + 24, selected ? 0xCC24577D : 0x66304E68);
-        if (selected) g.fill(x, y + 22, x + width, y + 24, ICE);
+
+        if (selected) {
+            g.fill(x, y + 22, x + width, y + 24, ICE);
+        }
+
         g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFB7CDDC);
     }
 
     private String intensityName() {
-        return switch (snowIntensity) { case 1 -> "LOW"; case 2 -> "MEDIUM"; default -> "HIGH"; };
+        return switch (snowIntensity) {
+            case 1 -> "LOW";
+            case 2 -> "MEDIUM";
+            default -> "HIGH";
+        };
     }
 
     private void drawSnow(GuiGraphics g, int left, int top, int w, int h) {
         long tick = System.currentTimeMillis() / 90L;
         int count = snowIntensity * 12;
+
         for (int i = 0; i < count; i++) {
             int x = left + 12 + (i * 47 % (w - 24));
             int y = (int) ((i * 31L + tick * (1 + i % 3)) % (h - 18));
@@ -131,34 +155,66 @@ public final class PolarixScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+
+        if (button != 0) {
+            return super.mouseClicked(event, doubleClick);
+        }
+
         int panelWidth = Math.min(440, this.width - 24);
         int panelHeight = 286;
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - panelHeight) / 2;
+
         int tabGap = 5;
         int tabWidth = (panelWidth - 40 - tabGap * 4) / 5;
+
         if (mouseY >= top + 59 && mouseY <= top + 83) {
             for (int i = 0; i < TABS.length; i++) {
                 int x = left + 20 + i * (tabWidth + tabGap);
-                if (mouseX >= x && mouseX <= x + tabWidth) { selectedTab = i; return true; }
+
+                if (mouseX >= x && mouseX <= x + tabWidth) {
+                    selectedTab = i;
+                    return true;
+                }
             }
         }
+
         int x = left + 22 + 230;
         int y = top + 109;
+
         if (selectedTab == 1) {
-            if (inside(mouseX, mouseY, x, y + 18, 112, 22)) snowEnabled = !snowEnabled;
-            else if (inside(mouseX, mouseY, x, y + 51, 112, 22)) snowIntensity = snowIntensity % 3 + 1;
-            else return super.mouseClicked(mouseX, mouseY, button);
+            if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+                snowEnabled = !snowEnabled;
+            } else if (inside(mouseX, mouseY, x, y + 51, 112, 22)) {
+                snowIntensity = snowIntensity % 3 + 1;
+            } else {
+                return super.mouseClicked(event, doubleClick);
+            }
+
             return true;
         }
-        if (selectedTab == 2 && inside(mouseX, mouseY, x, y + 18, 112, 22)) { compactHud = !compactHud; return true; }
+
+        if (selectedTab == 2 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+            compactHud = !compactHud;
+            return true;
+        }
+
         if (selectedTab == 4 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
-            menuOpacity = switch (menuOpacity) { case 70 -> 85; case 85 -> 92; case 92 -> 100; default -> 70; };
+            menuOpacity = switch (menuOpacity) {
+                case 70 -> 85;
+                case 85 -> 92;
+                case 92 -> 100;
+                default -> 70;
+            };
+
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean inside(double mx, double my, int x, int y, int w, int h) {
@@ -166,5 +222,7 @@ public final class PolarixScreen extends Screen {
     }
 
     @Override
-    public boolean isPauseScreen() { return false; }
+    public boolean isPauseScreen() {
+        return false;
+    }
 }
