@@ -21,6 +21,16 @@ public final class PolarixScreen extends Screen {
     private boolean compactHud = false;
     private int snowIntensity = 2;
     private int menuOpacity = 92;
+    private static boolean hudKeystrokes = true;
+    private static boolean hudFps = true;
+    private static boolean hudCoordinates = false;
+    private static boolean combatInfo = true;
+    private static int gameMode = 0;
+
+    public static boolean showKeystrokes() { return hudKeystrokes; }
+    public static boolean showFps() { return hudFps; }
+    public static boolean showCoordinates() { return hudCoordinates; }
+    public static boolean showCombatInfo() { return combatInfo; }
 
     private static final String BRAND_SUBTITLE = "FROZEN BEYOND LIMITS";
     private static final String VERSION_LABEL = "1.21.11  •  FABRIC";
@@ -97,9 +107,10 @@ public final class PolarixScreen extends Screen {
         switch (selectedTab) {
             case 0 -> {
                 heading(g, "Combat", x, y);
-                line(g, "Combat features will stay within server rules.", x, y + 22);
-                line(g, "No reach, kill aura, or unfair automation.", x, y + 40);
-                line(g, "Legitimate utilities are planned for a later update.", x, y + 58);
+                line(g, "Armor status", x, y + 25);
+                button(g, x + 230, y + 18, 112, combatInfo ? "ON" : "OFF", combatInfo);
+                line(g, "Shows your armor points and active effect count.", x, y + 58);
+                line(g, "Informational only — no unfair combat automation.", x, y + 76);
             }
             case 1 -> {
                 heading(g, "Visuals", x, y);
@@ -111,14 +122,19 @@ public final class PolarixScreen extends Screen {
             }
             case 2 -> {
                 heading(g, "HUD", x, y);
-                line(g, "Compact HUD layout", x, y + 25);
-                button(g, x + 230, y + 18, 112, compactHud ? "ON" : "OFF", compactHud);
-                line(g, "FPS and coordinates displays are planned next.", x, y + 58);
+                line(g, "Keystrokes (WASD / Space / Shift)", x, y + 25);
+                button(g, x + 230, y + 18, 112, hudKeystrokes ? "ON" : "OFF", hudKeystrokes);
+                line(g, "FPS counter", x, y + 58);
+                button(g, x + 230, y + 51, 112, hudFps ? "ON" : "OFF", hudFps);
+                line(g, "Coordinates", x, y + 91);
+                button(g, x + 230, y + 84, 112, hudCoordinates ? "ON" : "OFF", hudCoordinates);
             }
             case 3 -> {
                 heading(g, "Game Modes", x, y);
-                line(g, "BedWars and minigame helpers are planned.", x, y + 25);
-                line(g, "Only allowed features for the server you're playing on.", x, y + 43);
+                line(g, "Current preset", x, y + 25);
+                button(g, x + 230, y + 18, 112, modeName(), false);
+                line(g, "Click the preset to cycle: General / BedWars / PvP.", x, y + 58);
+                line(g, "Presets control which HUD widgets are enabled.", x, y + 76);
             }
             case 4 -> {
                 heading(g, "Settings", x, y);
@@ -153,6 +169,14 @@ public final class PolarixScreen extends Screen {
         }
 
         g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFB7CDDC);
+    }
+
+    private String modeName() {
+        return switch (gameMode) {
+            case 1 -> "BEDWARS";
+            case 2 -> "PVP";
+            default -> "GENERAL";
+        };
     }
 
     private String intensityName() {
@@ -209,6 +233,11 @@ public final class PolarixScreen extends Screen {
         int x = left + 22 + 230;
         int y = top + 109;
 
+        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+            combatInfo = !combatInfo;
+            return true;
+        }
+
         if (selectedTab == 1) {
             if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
                 snowEnabled = !snowEnabled;
@@ -221,8 +250,30 @@ public final class PolarixScreen extends Screen {
             return true;
         }
 
-        if (selectedTab == 2 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
-            compactHud = !compactHud;
+        if (selectedTab == 2) {
+            if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+                hudKeystrokes = !hudKeystrokes;
+                return true;
+            }
+            if (inside(mouseX, mouseY, x, y + 51, 112, 22)) {
+                hudFps = !hudFps;
+                return true;
+            }
+            if (inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+                hudCoordinates = !hudCoordinates;
+                return true;
+            }
+        }
+
+        if (selectedTab == 3 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+            gameMode = (gameMode + 1) % 3;
+            if (gameMode == 0) {
+                hudKeystrokes = true; hudFps = true; hudCoordinates = false; combatInfo = true;
+            } else if (gameMode == 1) {
+                hudKeystrokes = true; hudFps = true; hudCoordinates = false; combatInfo = false;
+            } else {
+                hudKeystrokes = true; hudFps = true; hudCoordinates = true; combatInfo = true;
+            }
             return true;
         }
 
