@@ -2,6 +2,8 @@ package gg.arkogtag.polarix;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import java.util.ArrayDeque;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -17,10 +19,32 @@ import org.lwjgl.glfw.GLFW;
 
 public final class PolarixClient implements ClientModInitializer {
     private static KeyMapping openMenuKey;
+    private static final ArrayDeque<Long> LEFT_CLICKS = new ArrayDeque<>();
+
+    private static void recordLeftClicks(int count) {
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < Math.max(0, count); i++) LEFT_CLICKS.addLast(now);
+        trimClicks(now);
+    }
+
+    private static void trimClicks(long now) {
+        while (!LEFT_CLICKS.isEmpty() && now - LEFT_CLICKS.peekFirst() > 1000L) LEFT_CLICKS.removeFirst();
+    }
+
+    private static int currentCps() {
+        long now = System.currentTimeMillis();
+        trimClicks(now);
+        return LEFT_CLICKS.size();
+    }
 
     @Override
     public void onInitializeClient() {
         PolarixScreen.preload();
+        // Count real left-button click events without changing vanilla attack behavior.
+        ClientPreAttackCallback.EVENT.register((client, player, clickCount) -> {
+            if (client.screen == null && player != null && clickCount > 0) recordLeftClicks(clickCount);
+            return false;
+        });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("polarix", "main_hud"), PolarixClient::renderHud);
 
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -80,6 +104,15 @@ public final class PolarixClient implements ClientModInitializer {
             drawKey(g, x + (size + gap) * 2, y + size + gap, size, "D", mc.options.keyRight.isDown());
             drawKey(g, x, y + (size + gap) * 2, size * 2 + gap, "SPACE", mc.options.keyJump.isDown());
             drawKey(g, x + (size + gap) * 2, y + (size + gap) * 2, size, "SHIFT", mc.options.keyShift.isDown());
+        }
+
+        if (PolarixScreen.showCps()) {
+            String cps = "CPS  " + currentCps();
+            int textWidth = mc.font.width(cps);
+            int right = mc.getWindow().getGuiScaledWidth() - 8;
+            g.fill(right - textWidth - 10, 50, right, 65, 0xA90A2945);
+            g.fill(right - textWidth - 10, 50, right, 51, 0xFF69C9F2);
+            g.drawString(mc.font, cps, right - textWidth - 5, 54, white, false);
         }
 
         if (PolarixScreen.showFps()) {

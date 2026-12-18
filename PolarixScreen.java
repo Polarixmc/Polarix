@@ -61,6 +61,7 @@ public final class PolarixScreen extends Screen {
     private static boolean hudKeystrokes = true;
     private static boolean hudFps = true;
     private static boolean hudCoordinates = false;
+    private static boolean hudCps = true;
     private static boolean combatInfo = true;
     private static boolean armorDurability = true;
     private static boolean potionTimers = true;
@@ -72,6 +73,7 @@ public final class PolarixScreen extends Screen {
     public static boolean showKeystrokes() { return hudKeystrokes; }
     public static boolean showFps() { return hudFps; }
     public static boolean showCoordinates() { return hudCoordinates; }
+    public static boolean showCps() { return hudCps; }
     public static boolean showCombatInfo() { return combatInfo; }
     public static boolean showArmorDurability() { return armorDurability; }
     public static boolean showPotionTimers() { return potionTimers; }
@@ -233,6 +235,8 @@ public final class PolarixScreen extends Screen {
                 button(g, x + 230, y + 51, 112, hudFps ? "ON" : "OFF", hudFps);
                 line(g, "Coordinates", x, y + 91);
                 button(g, x + 230, y + 84, 112, hudCoordinates ? "ON" : "OFF", hudCoordinates);
+                line(g, "Clicks per second (left mouse)", x, y + 124);
+                button(g, x + 230, y + 117, 112, hudCps ? "ON" : "OFF", hudCps);
             }
             case 3 -> {
                 heading(g, "Game Modes", x, y);
@@ -412,6 +416,10 @@ public final class PolarixScreen extends Screen {
             }
             if (inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
                 hudCoordinates = !hudCoordinates;
+                return true;
+            }
+            if (inside(mouseX, pageMouseY, x, y + 117, 112, 22)) {
+                hudCps = !hudCps;
                 return true;
             }
         }
@@ -689,7 +697,7 @@ public final class PolarixScreen extends Screen {
         return switch (tab) {
             case 0 -> 110;
             case 1 -> 70;
-            case 2 -> 100;
+            case 2 -> 130;
             case 3 -> 80;
             case 4 -> 300;
             case 5 -> 90;
