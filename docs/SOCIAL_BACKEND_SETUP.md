@@ -24,16 +24,19 @@ The Minecraft access token must stay on the player's computer. The mod must neve
 
 The schema intentionally has Row Level Security enabled and no public table policies. All requests must pass through trusted Edge Functions that verify the player's POLARIX session and enforce participant/friendship checks.
 
-## Required service configuration
+## Deployed backend foundation
 
-Once the Supabase project exists, deployment needs:
-- Supabase project URL
-- Supabase anon/publishable key for client configuration
-- Supabase service-role key stored only as an Edge Function secret
+The `polarix-social` Edge Function is deployed to the Polarix Social Supabase project. It currently supports:
+- `challenge`: creates a short-lived, one-time challenge bound to the Minecraft profile claimed by the running client.
+- `verify`: checks the proof with Minecraft's official `hasJoined` session endpoint, verifies the returned UUID/name, registers the profile, and issues a random 30-day POLARIX session.
+- `me`: validates a POLARIX bearer session and returns its verified profile.
+- `logout`: revokes the POLARIX session.
+
+The Edge Function uses the project's server-side Supabase environment credentials. Those credentials are never placed in the mod or repository. The function is configured for custom POLARIX session authentication (`verify_jwt = false`); it performs its own session-token validation on protected actions.
 
 The client URL and publishable key are not passwords, but the backend must still enforce authorization. The service-role key is secret.
 
-## Identity proof flow (must be implemented before public launch)
+## Identity proof flow
 
 1. Client reads the signed-in Minecraft profile from the running instance.
 2. Client requests a one-time challenge from POLARIX.
