@@ -22,16 +22,27 @@ public final class PolarixScreen extends Screen {
     private int snowIntensity = 2;
     private int menuOpacity = 92;
 
+    private static final String BRAND_SUBTITLE = BRAND_SUBTITLE;
+    private static final String VERSION_LABEL = VERSION_LABEL;
+    private static volatile boolean preloaded;
+
+    public static void preload() {
+        int warmup = TABS.length + BRAND_SUBTITLE.length() + VERSION_LABEL.length();
+        preloaded = warmup > 0;
+    }
+
     protected PolarixScreen() {
         super(Component.literal("POLARIX"));
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(0, 0, this.width, this.height, 0xB8081D31);
+        graphics.fill(0, 0, this.width, this.height / 2, 0x180F5A83);
+        drawScreenSnow(graphics);
 
-        int panelWidth = Math.min(440, this.width - 24);
-        int panelHeight = 286;
+        int panelWidth = Math.max(1, Math.min(440, this.width - 24));
+        int panelHeight = Math.min(286, Math.max(180, this.height - 16));
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - panelHeight) / 2;
 
@@ -49,7 +60,7 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFF91B6D0, false);
 
         int tabGap = 5;
-        int tabWidth = (panelWidth - 40 - tabGap * 4) / 5;
+        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * 4) / 5);
 
         for (int i = 0; i < TABS.length; i++) {
             int x = left + 20 + i * (tabWidth + tabGap);
@@ -68,6 +79,15 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF789BB5, false);
 
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void drawScreenSnow(GuiGraphics g) {
+        long tick = System.currentTimeMillis() / 120L;
+        for (int i = 0; i < 36; i++) {
+            int x = Math.floorMod(i * 83 + (int) tick, Math.max(1, this.width));
+            int y = Math.floorMod(i * 47 + (int) (tick * (1 + i % 2)), Math.max(1, this.height));
+            g.fill(x, y, x + 2, y + 2, 0x667CCFFF);
+        }
     }
 
     private void drawSelectedPage(GuiGraphics g, int left, int top, int width) {
@@ -146,10 +166,12 @@ public final class PolarixScreen extends Screen {
     private void drawSnow(GuiGraphics g, int left, int top, int w, int h) {
         long tick = System.currentTimeMillis() / 90L;
         int count = snowIntensity * 12;
+        int rangeX = Math.max(1, w - 24);
+        int rangeY = Math.max(1, h - 18);
 
         for (int i = 0; i < count; i++) {
-            int x = left + 12 + (i * 47 % (w - 24));
-            int y = (int) ((i * 31L + tick * (1 + i % 3)) % (h - 18));
+            int x = left + 12 + (i * 47 % rangeX);
+            int y = (int) ((i * 31L + tick * (1 + i % 3)) % rangeY);
             g.fill(x, top + y, x + 2, top + y + 2, 0xBFEAF8FF);
         }
     }
