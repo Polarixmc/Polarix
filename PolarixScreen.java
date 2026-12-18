@@ -41,8 +41,8 @@ public final class PolarixScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height / 2, 0x180F5A83);
         drawScreenSnow(graphics);
 
-        int panelWidth = Math.max(1, Math.min(440, this.width - 24));
-        int panelHeight = Math.min(286, Math.max(180, this.height - 16));
+        int panelWidth = panelWidth();
+        int panelHeight = panelHeight();
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - panelHeight) / 2;
 
@@ -186,13 +186,13 @@ public final class PolarixScreen extends Screen {
             return super.mouseClicked(event, doubleClick);
         }
 
-        int panelWidth = Math.min(440, this.width - 24);
-        int panelHeight = 286;
+        int panelWidth = panelWidth();
+        int panelHeight = panelHeight();
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - panelHeight) / 2;
 
         int tabGap = 5;
-        int tabWidth = (panelWidth - 40 - tabGap * 4) / 5;
+        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * 4) / 5);
 
         if (mouseY >= top + 59 && mouseY <= top + 83) {
             for (int i = 0; i < TABS.length; i++) {
@@ -205,6 +205,7 @@ public final class PolarixScreen extends Screen {
             }
         }
 
+        // Use the exact same origin and dimensions as drawSelectedPage().
         int x = left + 22 + 230;
         int y = top + 109;
 
@@ -239,8 +240,17 @@ public final class PolarixScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private int panelWidth() {
+        return Math.max(1, Math.min(440, this.width - 24));
+    }
+
+    private int panelHeight() {
+        return Math.min(286, Math.max(180, this.height - 16));
+    }
+
     private boolean inside(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        // Half-open bounds match Minecraft's normal widget hit testing.
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     @Override
