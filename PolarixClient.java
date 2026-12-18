@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import org.lwjgl.glfw.GLFW;
@@ -15,7 +16,6 @@ public final class PolarixClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // Initialize static menu data before the player opens POLARIX.
         PolarixScreen.preload();
 
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -24,10 +24,12 @@ public final class PolarixClient implements ClientModInitializer {
                 KeyMapping.Category.MISC
         ));
 
-        // Keep the vanilla title screen and buttons, adding only a frosted visual layer.
+        // Replace the panorama visually, then restyle the real vanilla widgets
+        // after they render. Their original click actions remain intact.
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof TitleScreen) {
-                ScreenEvents.afterBackground(screen).register(PolarixClient::renderTitleFrost);
+                ScreenEvents.afterBackground(screen).register(PolarixClient::renderTitleBackground);
+                ScreenEvents.afterRender(screen).register(PolarixClient::renderTitleForeground);
             }
         });
 
@@ -42,31 +44,107 @@ public final class PolarixClient implements ClientModInitializer {
         });
     }
 
-    private static void renderTitleFrost(Screen screen, GuiGraphics graphics,
-                                         int mouseX, int mouseY, float tickDelta) {
-        int width = screen.width;
-        int height = screen.height;
+    private static void renderTitleBackground(Screen screen, GuiGraphics g,
+                                              int mouseX, int mouseY, float tickDelta) {
+        int w = screen.width;
+        int h = screen.height;
 
-        // A transparent blue tint leaves the vanilla panorama visible.
-        graphics.fill(0, 0, width, height, 0x260B3150);
-        graphics.fill(0, 0, width, 2, 0x887CCFFF);
-        graphics.fill(0, height - 2, width, height, 0x667CCFFF);
+        // Opaque layered night-sky background: the vanilla panorama is fully covered.
+        for (int y = 0; y < h; y += 4) {
+            float t = (float) y / Math.max(1, h);
+            int r = (int) (5 + 8 * t);
+            int green = (int) (17 + 22 * t);
+            int b = (int) (39 + 35 * t);
+            int color = 0xFF000000 | (r << 16) | (green << 8) | b;
+            g.fill(0, y, w, Math.min(h, y + 4), color);
+        }
 
-        long tick = System.currentTimeMillis() / 110L;
-        for (int i = 0; i < 42; i++) {
-            int x = Math.floorMod(i * 97 + (int) (tick * (1 + i % 2)), Math.max(1, width));
-            int y = Math.floorMod(i * 53 + (int) (tick * (1 + i % 3)), Math.max(1, height));
-            if (x < 24 || x > width - 24 || y < 24 || y > height - 24) {
-                graphics.fill(x, y, x + 2, y + 2, 0xBFEAF8FF);
+        // Soft aurora bands.
+        long tick = System.currentTimeMillis() / 90L;
+        for (int band = 0; band < 5; band++) {
+            int baseY = h / 5 + band * 11;
+            for (int x = -30; x < w + 30; x += 3) {
+                int wave = (int) (Math.sin((x + tick * (1 + band % 2)) / 34.0 + band) * 9);
+                int y = baseY + wave;
+                g.fill(x, y, x + 4, y + 2, band % 2 == 0 ? 0x183DDAFF : 0x183E9EFF);
             }
         }
 
-        int barWidth = Math.min(230, Math.max(120, width - 24));
-        int left = (width - barWidth) / 2;
-        int top = height - 25;
-        graphics.fill(left, top, left + barWidth, top + 15, 0x99304F6B);
-        graphics.fill(left, top, left + barWidth, top + 1, 0xFF79CFFF);
-        graphics.drawCenteredString(screen.getFont(), "P O L A R I X  •  FROSTED CLIENT",
-                width / 2, top + 4, 0xFFEAF8FF);
+        // Distant icy mountain silhouettes.
+        for (int x = 0; x < w; x += 8) {
+            int ridge = h * 2 / 3 + (int) (Math.sin(x * 0.021) * 13)
+                    + (int) (Math.sin(x * 0.057) * 7);
+            g.fill(x, ridge, x + 8, h, 0xFF102D4B);
+            g.fill(x, ridge + 8, x + 8, h, 0xFF183D5B);
+        }
+
+        // Snowy foreground.
+        g.fill(0, h * 4 / 5, w, h, 0xFFB8D8EA);
+        g.fill(0, h * 4 / 5, w, h * 4 / 5 + 2, 0xFFE5F7FF);
+        for (int x = 0; x < w; x += 17) {
+            int drift = (int) (Math.sin(x * 0.035) * 5);
+            g.fill(x, h * 4 / 5 + 9 + drift, x + 17, h * 4 / 5 + 11 + drift, 0xFF91BBD5);
+        }
+
+        // Animated snow across the full scene.
+        for (int i = 0; i < 85; i++) {
+            int x = Math.floorMod(i * 97 + (int) (tick * (1 + i % 2)), Math.max(1, w));
+            int y = Math.floorMod(i * 53 + (int) (tick * (1 + i % 3)), Math.max(1, h));
+            int size = i % 7 == 0 ? 3 : 2;
+            g.fill(x, y, x + size, y + size, 0xDDEBFAFF);
+        }
+
+        g.fill(0, 0, w, 2, 0xFF79D8FF);
+        g.fill(0, h - 2, w, h, 0x8879D8FF);
+    }
+
+    private static void renderTitleForeground(Screen screen, GuiGraphics g,
+                                              int mouseX, int mouseY, float tickDelta) {
+        int w = screen.width;
+        int h = screen.height;
+
+        // Cover the vanilla Minecraft logo with a POLARIX identity panel.
+        int logoWidth = Math.min(360, w - 24);
+        int logoLeft = (w - logoWidth) / 2;
+        int logoTop = Math.max(12, h / 4 - 34);
+        g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 68, 0xB80A2945);
+        g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 2, 0xFF83DFFF);
+        g.fill(logoLeft, logoTop + 66, logoLeft + logoWidth, logoTop + 68, 0x8879CFFF);
+        g.drawCenteredString(screen.getFont(), "P O L A R I X", w / 2, logoTop + 13, 0xFFFFFFFF);
+        g.drawCenteredString(screen.getFont(), "F R O S T E D   C L I E N T", w / 2,
+                logoTop + 31, 0xFFB9E8FF);
+        g.drawCenteredString(screen.getFont(), "1.21.11  •  FABRIC", w / 2,
+                logoTop + 48, 0xFF83B9D8);
+
+        // Repaint actual vanilla buttons in place; their click handling is unchanged.
+        for (var child : screen.children()) {
+            if (!(child instanceof AbstractWidget widget)) {
+                continue;
+            }
+
+            int x = widget.getX();
+            int y = widget.getY();
+            int bw = widget.getWidth();
+            int bh = widget.getHeight();
+            boolean hovered = mouseX >= x && mouseX < x + bw && mouseY >= y && mouseY < y + bh;
+
+            int fill = hovered ? 0xE83D83AC : 0xD91A4567;
+            int edge = hovered ? 0xFFB7F0FF : 0xFF69C9F2;
+            g.fill(x, y, x + bw, y + bh, 0xA9082037);
+            g.fill(x + 1, y + 1, x + bw - 1, y + bh - 1, fill);
+            g.fill(x, y, x + bw, y + 1, edge);
+            g.fill(x, y + bh - 1, x + bw, y + bh, 0xAA9DE4FF);
+            g.fill(x, y, x + 1, y + bh, 0xAA9DE4FF);
+            g.fill(x + bw - 1, y, x + bw, y + bh, 0x6679CFFF);
+
+            String label = widget.getMessage().getString();
+            g.drawCenteredString(screen.getFont(), label, x + bw / 2,
+                    y + (bh - 8) / 2, hovered ? 0xFFFFFFFF : 0xFFEAF8FF);
+        }
+
+        // Footer branding.
+        g.fill(0, h - 13, w, h, 0x8A09243B);
+        g.drawCenteredString(screen.getFont(), "P O L A R I X   •   F R O S T E D   C L I E N T",
+                w / 2, h - 10, 0xFFEAF8FF);
     }
 }
