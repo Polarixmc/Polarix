@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -16,10 +16,6 @@ import org.lwjgl.glfw.GLFW;
 
 public final class PolarixClient implements ClientModInitializer {
     private static KeyMapping openMenuKey;
-    private static long[] leftClickTimes = new long[20];
-    private static int clickCursor = 0;
-    private static boolean leftMouseWasDown = false;
-    private static int currentCps = 0;
 
     @Override
     public void onInitializeClient() {
@@ -85,30 +81,14 @@ public final class PolarixClient implements ClientModInitializer {
             g.drawString(mc.font, coords, 13, mc.getWindow().getGuiScaledHeight() - 19, white, false);
         }
 
-        // Count physical left-click presses for a display-only CPS meter.
-        boolean mouseDown = GLFW.glfwGetMouseButton(mc.getWindow().getWindow(),
-                GLFW.GLFW_MOUSE_BUTTON_1) == GLFW.GLFW_PRESS;
-        long now = System.currentTimeMillis();
-        if (mouseDown && !leftMouseWasDown) {
-            leftClickTimes[clickCursor] = now;
-            clickCursor = (clickCursor + 1) % leftClickTimes.length;
-        }
-        leftMouseWasDown = mouseDown;
-        currentCps = 0;
-        for (long clickTime : leftClickTimes) {
-            if (now - clickTime < 1000L) currentCps++;
-        }
-
         if (PolarixScreen.showCombatInfo()) {
-            String armor = "ARMOR  " + mc.player.getArmor();
+            String armor = "ARMOR  " + mc.player.getArmorValue();
             String effects = "EFFECTS  " + mc.player.getActiveEffects().size();
-            String cps = "CPS  " + currentCps;
             int left = 8;
             int top = 86;
-            g.fill(left, top, left + 124, top + 53, 0xA90A2945);
+            g.fill(left, top, left + 124, top + 38, 0xA90A2945);
             g.drawString(mc.font, armor, left + 5, top + 5, muted, false);
             g.drawString(mc.font, effects, left + 5, top + 20, muted, false);
-            g.drawString(mc.font, cps, left + 5, top + 35, white, false);
 
             var connection = mc.getConnection();
             if (connection != null) {
