@@ -76,10 +76,10 @@ public final class PolarixScreen extends Screen {
         float eased = openProgress * openProgress * (3.0F - 2.0F * openProgress);
         float scale = 0.94F + 0.06F * eased;
         var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(this.width / 2.0F, this.height / 2.0F, 0.0F);
-        pose.scale(scale, scale, 1.0F);
-        pose.translate(-this.width / 2.0F, -this.height / 2.0F, 0.0F);
+        pose.pushMatrix();
+        pose.translate(this.width / 2.0F, this.height / 2.0F);
+        pose.scale(scale, scale);
+        pose.translate(-this.width / 2.0F, -this.height / 2.0F);
 
         graphics.fill(0, 0, this.width, this.height, ((int)(0xB8 * eased) << 24) | 0x00081D31);
         graphics.fill(0, 0, this.width, this.height / 2, 0x180F5A83);
@@ -128,7 +128,7 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF789BB5, false);
 
         super.render(graphics, mouseX, mouseY, partialTick);
-        pose.popPose();
+        pose.popMatrix();
     }
 
     private void drawScreenSnow(GuiGraphics g) {

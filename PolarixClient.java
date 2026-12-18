@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -95,7 +96,12 @@ public final class PolarixClient implements ClientModInitializer {
             String[] slots = {"BOOTS", "LEGS", "CHEST", "HELM"};
             int y = 132;
             int i = 0;
-            for (var stack : mc.player.getArmorSlots()) {
+            var armorSlots = new EquipmentSlot[] {
+                    EquipmentSlot.FEET, EquipmentSlot.LEGS,
+                    EquipmentSlot.CHEST, EquipmentSlot.HEAD
+            };
+            for (var slot : armorSlots) {
+                var stack = mc.player.getItemBySlot(slot);
                 if (stack.isEmpty()) { i++; continue; }
                 int max = stack.getMaxDamage();
                 int remaining = max > 0 ? max - stack.getDamageValue() : 0;
