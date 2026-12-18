@@ -20,6 +20,8 @@ public final class PolarixScreen extends Screen {
     private float openProgress = 0.0F;
     private float tabIndicatorX = -1.0F;
     private boolean closing = false;
+    private int[] tabScroll = new int[TABS.length];
+    private int socialPage = 0;
 
     public void closeAnimated() {
         closing = true;
@@ -118,7 +120,27 @@ public final class PolarixScreen extends Screen {
 
         graphics.fill(left + 20, top + 91, left + panelWidth - 20, top + 92, 0x664F91C4);
 
+        int contentTop = top + 96;
+        int contentBottom = top + panelHeight - 34;
+        graphics.enableScissor(left + 12, contentTop, left + panelWidth - 12, contentBottom);
+        pose.pushMatrix();
+        pose.translate(0.0F, -tabScroll[selectedTab]);
         drawSelectedPage(graphics, left, top, panelWidth);
+        pose.popMatrix();
+        graphics.disableScissor();
+
+        // Scrollbar for the active section.
+        int contentHeight = Math.max(1, contentBottom - contentTop);
+        int scrollMax = maxScrollForTab(selectedTab);
+        if (scrollMax > 0) {
+            int trackX = left + panelWidth - 12;
+            int trackY = contentTop + 4;
+            int trackH = Math.max(12, contentHeight - 8);
+            int thumbH = Math.max(18, trackH * contentHeight / (contentHeight + scrollMax));
+            int thumbY = trackY + (trackH - thumbH) * tabScroll[selectedTab] / scrollMax;
+            graphics.fill(trackX, trackY, trackX + 3, trackY + trackH, 0x554C7896);
+            graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xFF8EDBFF);
+        }
 
         if (snowEnabled) {
             drawSnow(graphics, left, top, panelWidth, panelHeight);
@@ -154,7 +176,9 @@ public final class PolarixScreen extends Screen {
                 button(g, x + 230, y + 84, 112, armorDurability ? "ON" : "OFF", armorDurability);
                 line(g, "Potion timers HUD", x, y + 124);
                 button(g, x + 230, y + 117, 112, potionTimers ? "ON" : "OFF", potionTimers);
-                line(g, "Informational only — no unfair combat automation.", x, y + 76);
+                line(g, "Custom crosshair", x, y + 157);
+                button(g, x + 230, y + 150, 112, customCrosshair ? "ON" : "OFF", customCrosshair);
+                line(g, "Visual-only combat HUD — no aim or attack automation.", x, y + 190);
             }
             case 1 -> {
                 heading(g, "Visuals", x, y);
@@ -164,9 +188,8 @@ public final class PolarixScreen extends Screen {
                 button(g, x + 230, y + 51, 112, intensityName(), false);
                 line(g, "Fulbright (brightens the world)", x, y + 91);
                 button(g, x + 230, y + 84, 112, fulbright ? "ON" : "OFF", fulbright);
-                line(g, "Custom crosshair", x, y + 124);
-                button(g, x + 230, y + 117, 112, customCrosshair ? "ON" : "OFF", customCrosshair);
-                line(g, "Hitboxes: use Minecraft's F3 + B debug toggle.", x, y + 157);
+                line(g, "Hitboxes: use Minecraft's F3 + B debug toggle.", x, y + 124);
+                line(g, "Visual-only options; no gameplay hitbox changes.", x, y + 157);
             }
             case 2 -> {
                 heading(g, "HUD", x, y);
@@ -185,14 +208,38 @@ public final class PolarixScreen extends Screen {
                 line(g, "Presets control which HUD widgets are enabled.", x, y + 76);
             }
             case 4 -> {
-                heading(g, "Minecraft Account", x, y);
+                heading(g, "Social", x, y);
+                String[] pages = {"Friends", "Requests", "Messages", "Alerts"};
+                int pageWidth = 76;
+                for (int i = 0; i < pages.length; i++) {
+                    button(g, x + i * 82, y + 20, pageWidth, pages[i], socialPage == i);
+                }
                 var user = net.minecraft.client.Minecraft.getInstance().getUser();
-                line(g, "Detected from your Minecraft launcher session:", x, y + 25);
-                line(g, "Username: " + user.getName(), x, y + 52);
-                var profileId = user.getProfileId();
-                line(g, "Minecraft UUID: " + (profileId == null ? "Unavailable" : profileId.toString()), x, y + 79);
-                line(g, "No separate POLARIX account or password is needed.", x, y + 111);
-                line(g, "Friends, chat and online status need the hosted service.", x, y + 138);
+                line(g, "Minecraft account: " + user.getName(), x, y + 57);
+                line(g, "Identity is read from your signed-in game session.", x, y + 78);
+                switch (socialPage) {
+                    case 0 -> {
+                        heading(g, "Friends", x, y + 108);
+                        line(g, "Your POLARIX friends will appear here.", x, y + 132);
+                        line(g, "Friend list and live presence need the online service.", x, y + 153);
+                    }
+                    case 1 -> {
+                        heading(g, "Friend Requests", x, y + 108);
+                        line(g, "Incoming and outgoing requests will appear here.", x, y + 132);
+                        line(g, "Requests are not active until the service is connected.", x, y + 153);
+                    }
+                    case 2 -> {
+                        heading(g, "Private Messages", x, y + 108);
+                        line(g, "Cross-server conversations will appear here.", x, y + 132);
+                        line(g, "Message delivery requires the hosted service.", x, y + 153);
+                    }
+                    default -> {
+                        heading(g, "Notifications & Invites", x, y + 108);
+                        line(g, "Friend alerts and game invites will appear here.", x, y + 132);
+                        line(g, "Notifications require an online connection.", x, y + 153);
+                    }
+                }
+                line(g, "No separate POLARIX password or account.", x, y + 183);
             }
             case 5 -> {
                 heading(g, "Settings", x, y);
@@ -309,6 +356,11 @@ public final class PolarixScreen extends Screen {
             return true;
         }
 
+        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 150, 112, 22)) {
+            customCrosshair = !customCrosshair;
+            return true;
+        }
+
         if (selectedTab == 1) {
             if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
                 snowEnabled = !snowEnabled;
@@ -318,12 +370,9 @@ public final class PolarixScreen extends Screen {
                 fulbright = !fulbright;
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 mc.options.gamma().set(fulbright ? 16.0 : 1.0);
-            } else if (inside(mouseX, mouseY, x, y + 117, 112, 22)) {
-                customCrosshair = !customCrosshair;
             } else {
                 return super.mouseClicked(event, doubleClick);
             }
-
             return true;
         }
 
@@ -354,18 +403,58 @@ public final class PolarixScreen extends Screen {
             return true;
         }
 
-        if (selectedTab == 4 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+        if (selectedTab == 4) {
+            int socialX = left + 22;
+            if (mouseY >= y + 20 && mouseY <= y + 42) {
+                for (int i = 0; i < 4; i++) {
+                    if (inside(mouseX, mouseY, socialX + i * 82, y + 20, 76, 22)) {
+                        socialPage = i;
+                        tabScroll[selectedTab] = 0;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (selectedTab == 5 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
             menuOpacity = switch (menuOpacity) {
                 case 70 -> 85;
                 case 85 -> 92;
                 case 92 -> 100;
                 default -> 70;
             };
-
             return true;
         }
 
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private int maxScrollForTab(int tab) {
+        return switch (tab) {
+            case 0 -> 110;
+            case 1 -> 70;
+            case 2 -> 100;
+            case 3 -> 80;
+            case 4 -> 75;
+            case 5 -> 90;
+            default -> 0;
+        };
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int panelWidth = panelWidth();
+        int panelHeight = panelHeight();
+        int left = (this.width - panelWidth) / 2;
+        int top = (this.height - panelHeight) / 2;
+        if (mouseX >= left && mouseX <= left + panelWidth
+                && mouseY >= top + 96 && mouseY <= top + panelHeight - 34) {
+            int max = maxScrollForTab(selectedTab);
+            tabScroll[selectedTab] = Math.max(0, Math.min(max,
+                    tabScroll[selectedTab] - (int) Math.signum(scrollY) * 24));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     private int panelWidth() {
