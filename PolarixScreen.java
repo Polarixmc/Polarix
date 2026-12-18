@@ -7,10 +7,14 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class PolarixScreen extends Screen {
-    private static final int PANEL = 0xE9102B46;
-    private static final int PANEL_EDGE = 0xFF397FB5;
-    private static final int ICE = 0xFF9ADFFF;
-    private static final int WHITE = 0xFFEAF8FF;
+    // Minecraft-inspired dark UI palette with icy POLARIX accents.
+    private static final int PANEL = 0xF0101010;
+    private static final int PANEL_EDGE = 0xFF555B62;
+    private static final int ICE = 0xFF8EDBFF;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int SLOT = 0xFF24282D;
+    private static final int SLOT_HIGHLIGHT = 0xFF737B83;
+    private static final int SLOT_SHADOW = 0xFF080A0C;
 
     private static final String[] TABS = {
         "Combat", "Visuals", "HUD", "Modes", "Social", "Settings"
@@ -95,15 +99,20 @@ public final class PolarixScreen extends Screen {
         int alpha = Math.max(90, Math.min(245, menuOpacity * 255 / 100));
         int panelColor = (alpha << 24) | 0x00102B46;
 
+        // Recessed inventory-style window frame.
+        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0xFF050607);
+        graphics.fill(left - 1, top - 1, left + panelWidth + 1, top + panelHeight + 1, 0xFF777F87);
         graphics.fill(left, top, left + panelWidth, top + panelHeight, panelColor);
-        graphics.fill(left, top, left + panelWidth, top + 2, PANEL_EDGE);
-        graphics.fill(left, top, left + 2, top + panelHeight, PANEL_EDGE);
-        graphics.fill(left + panelWidth - 2, top, left + panelWidth, top + panelHeight, 0x66397FB5);
-        graphics.fill(left, top + panelHeight - 2, left + panelWidth, top + panelHeight, 0x66397FB5);
+        graphics.fill(left + 2, top + 2, left + panelWidth - 2, top + 3, 0xFF333A42);
+        graphics.fill(left + 2, top + 2, left + 3, top + panelHeight - 2, 0xFF333A42);
+        graphics.fill(left + panelWidth - 3, top + 2, left + panelWidth - 2, top + panelHeight - 2, 0xFF07090B);
+        graphics.fill(left + 2, top + panelHeight - 3, left + panelWidth - 2, top + panelHeight - 2, 0xFF07090B);
+        graphics.fill(left + 7, top + 7, left + panelWidth - 7, top + 49, 0xAA20262D);
+        graphics.fill(left + 7, top + 49, left + panelWidth - 7, top + 50, 0xFF515B66);
 
-        graphics.drawString(this.font, "POLARIX", left + 20, top + 17, ICE, false);
-        graphics.drawString(this.font, "FROZEN BEYOND LIMITS", left + 20, top + 33, 0xFFB8DDF2, false);
-        graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFF91B6D0, false);
+        graphics.drawString(this.font, "POLARIX", left + 18, top + 15, ICE, false);
+        graphics.drawString(this.font, "FROZEN BEYOND LIMITS", left + 18, top + 31, 0xFFBFC8D0, false);
+        graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFFBFC8D0, false);
 
         int tabGap = 5;
         int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * (TABS.length - 1)) / TABS.length);
@@ -118,7 +127,8 @@ public final class PolarixScreen extends Screen {
             drawTab(graphics, x, top + 59, tabWidth, TABS[i], selectedTab == i);
         }
 
-        graphics.fill(left + 20, top + 91, left + panelWidth - 20, top + 92, 0x664F91C4);
+        graphics.fill(left + 20, top + 88, left + panelWidth - 20, top + 89, 0xFF07090B);
+        graphics.fill(left + 20, top + 89, left + panelWidth - 20, top + 90, 0xFF626B74);
 
         int contentTop = top + 96;
         int contentBottom = top + panelHeight - 34;
@@ -252,7 +262,8 @@ public final class PolarixScreen extends Screen {
     }
 
     private void heading(GuiGraphics g, String text, int x, int y) {
-        g.drawString(this.font, text, x, y, WHITE, false);
+        g.drawString(this.font, text, x, y, ICE, false);
+        g.fill(x, y + 11, x + 150, y + 12, 0xFF515B66);
     }
 
     private void line(GuiGraphics g, String text, int x, int y) {
@@ -260,23 +271,26 @@ public final class PolarixScreen extends Screen {
     }
 
     private void button(GuiGraphics g, int x, int y, int width, String text, boolean active) {
-        int color = active ? 0xCC2D709C : 0xAA304E68;
-        g.fill(x - 1, y - 1, x + width + 1, y + 23, 0x334FCBFF);
-        g.fill(x, y, x + width, y + 22, color);
-        g.fill(x, y, x + width, y + 1, active ? 0xFFB7F0FF : 0x6679CFFF);
-        g.fill(x, y + 20, x + width, y + 22, active ? ICE : 0x665F91B2);
+        // Beveled, pixel-edged buttons inspired by Minecraft inventory controls.
+        int face = active ? 0xFF315B72 : SLOT;
+        g.fill(x - 1, y - 1, x + width + 1, y + 23, 0xFF050607);
+        g.fill(x, y, x + width, y + 22, face);
+        g.fill(x, y, x + width, y + 2, active ? 0xFFB5E9FF : SLOT_HIGHLIGHT);
+        g.fill(x, y + 2, x + 2, y + 20, active ? 0xFF759CB0 : 0xFF505860);
+        g.fill(x + width - 2, y + 2, x + width, y + 20, SLOT_SHADOW);
+        g.fill(x, y + 20, x + width, y + 22, active ? 0xFF173244 : SLOT_SHADOW);
         g.drawCenteredString(this.font, text, x + width / 2, y + 7, WHITE);
     }
 
     private void drawTab(GuiGraphics g, int x, int y, int width, String label, boolean selected) {
-        g.fill(x, y, x + width, y + 24, selected ? 0xCC24577D : 0x66304E68);
-        g.fill(x, y, x + width, y + 1, selected ? 0xFFB7F0FF : 0x335F91B2);
-
-        if (selected) {
-            g.fill(x, y + 22, x + width, y + 24, ICE);
-        }
-
-        g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFB7CDDC);
+        int face = selected ? 0xFF344C5D : 0xFF24282D;
+        g.fill(x - 1, y - 1, x + width + 1, y + 25, 0xFF050607);
+        g.fill(x, y, x + width, y + 24, face);
+        g.fill(x, y, x + width, y + 2, selected ? 0xFFB5E9FF : 0xFF737B83);
+        g.fill(x, y + 2, x + 2, y + 22, selected ? 0xFF7796A8 : 0xFF505860);
+        g.fill(x + width - 2, y + 2, x + width, y + 22, 0xFF080A0C);
+        g.fill(x, y + 22, x + width, y + 24, selected ? ICE : 0xFF080A0C);
+        g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFC2C8CE);
     }
 
     private String modeName() {
