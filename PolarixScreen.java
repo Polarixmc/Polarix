@@ -100,6 +100,10 @@ public final class PolarixScreen extends Screen {
     private static volatile boolean preloaded;
 
     public static void preload() {
+        PolarixCosmetics.load();
+        selectedCape = PolarixCosmetics.cape();
+        capeEnabled = PolarixCosmetics.capeEnabled();
+        selectedCosmetic = PolarixCosmetics.cosmetic();
         int warmup = TABS.length + BRAND_SUBTITLE.length() + VERSION_LABEL.length();
         preloaded = warmup > 0;
     }
@@ -620,15 +624,15 @@ public final class PolarixScreen extends Screen {
                 return true;
             }
             if (cosmeticsPage == 0) {
-                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCape = "POLAR"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCape = "WAVE"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCape = "CLASSIC"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 134, 112, 22)) { capeEnabled = !capeEnabled; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCape = "POLAR"; PolarixCosmetics.setCape(selectedCape); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCape = "WAVE"; PolarixCosmetics.setCape(selectedCape); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCape = "CLASSIC"; PolarixCosmetics.setCape(selectedCape); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 134, 112, 22)) { capeEnabled = !capeEnabled; PolarixCosmetics.setCapeEnabled(capeEnabled); return true; }
             } else {
-                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCosmetic = "ICE HALO"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCosmetic = "AURORA"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCosmetic = "FROST"; return true; }
-                if (inside(mouseX, pageMouseY, cosmeticsX, y + 134, 96, 22)) { selectedCosmetic = "NONE"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCosmetic = "ICE HALO"; PolarixCosmetics.setCosmetic(selectedCosmetic); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCosmetic = "AURORA"; PolarixCosmetics.setCosmetic(selectedCosmetic); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCosmetic = "FROST"; PolarixCosmetics.setCosmetic(selectedCosmetic); return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 134, 96, 22)) { selectedCosmetic = "NONE"; PolarixCosmetics.setCosmetic(selectedCosmetic); return true; }
             }
             return true;
         }
