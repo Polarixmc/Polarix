@@ -69,3 +69,10 @@ alter table public.polarix_messages enable row level security;
 alter table public.polarix_presence enable row level security;
 alter table public.polarix_notifications enable row level security;
 -- No anon/authenticated policies are intentionally created.
+
+
+-- Keep all POLARIX data private to the Edge Function service role.
+-- RLS remains enabled; these grants do not expose tables to anon/authenticated clients.
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO service_role;

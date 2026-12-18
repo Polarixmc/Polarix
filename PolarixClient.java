@@ -34,7 +34,9 @@ public final class PolarixClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof TitleScreen) {
                 ScreenEvents.afterBackground(screen).register(PolarixClient::renderTitleBackground);
-                ScreenEvents.afterRender(screen).register(PolarixClient::renderTitleForeground);
+            }
+            if (!(screen instanceof PolarixScreen)) {
+                ScreenEvents.afterRender(screen).register(PolarixClient::renderClientScreen);
             }
         });
 
@@ -55,6 +57,20 @@ public final class PolarixClient implements ClientModInitializer {
 
         int white = 0xFFEAF8FF;
         int muted = 0xFFB8DDF2;
+
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        int hotbarX = screenW / 2 - 91;
+        int hotbarY = screenH - 22;
+        g.fill(hotbarX - 2, hotbarY - 2, hotbarX + 184, hotbarY, 0xFF071D32);
+        g.fill(hotbarX - 2, hotbarY, hotbarX, hotbarY + 22, 0xFF55BCEB);
+        g.fill(hotbarX + 182, hotbarY, hotbarX + 184, hotbarY + 22, 0xFF174F77);
+        g.fill(hotbarX - 2, hotbarY + 22, hotbarX + 184, hotbarY + 24, 0xFF071D32);
+        int selectedX = hotbarX + mc.player.getInventory().getSelectedSlot() * 20;
+        g.fill(selectedX - 1, hotbarY - 1, selectedX + 17, hotbarY + 1, 0xFFB8EDFF);
+        g.fill(selectedX - 1, hotbarY + 19, selectedX + 17, hotbarY + 21, 0xFFB8EDFF);
+        g.fill(selectedX - 1, hotbarY, selectedX + 1, hotbarY + 20, 0xFFB8EDFF);
+        g.fill(selectedX + 15, hotbarY, selectedX + 17, hotbarY + 20, 0xFFB8EDFF);
 
         if (PolarixScreen.showKeystrokes()) {
             int x = 10, y = 10, size = 20, gap = 3;
@@ -218,23 +234,44 @@ public final class PolarixClient implements ClientModInitializer {
         g.fill(0, h - 2, w, h, 0x8879D8FF);
     }
 
-    private static void renderTitleForeground(Screen screen, GuiGraphics g,
+    private static void renderClientScreen(Screen screen, GuiGraphics g,
                                               int mouseX, int mouseY, float tickDelta) {
         int w = screen.width;
         int h = screen.height;
 
-        // Cover the vanilla Minecraft logo with a POLARIX identity panel.
-        int logoWidth = Math.min(360, w - 24);
-        int logoLeft = (w - logoWidth) / 2;
-        int logoTop = Math.max(12, h / 4 - 34);
-        g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 68, 0xB80A2945);
-        g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 2, 0xFF83DFFF);
-        g.fill(logoLeft, logoTop + 66, logoLeft + logoWidth, logoTop + 68, 0x8879CFFF);
-        g.drawCenteredString(screen.getFont(), "P O L A R I X", w / 2, logoTop + 13, 0xFFFFFFFF);
-        g.drawCenteredString(screen.getFont(), "F R O S T E D   C L I E N T", w / 2,
-                logoTop + 31, 0xFFB9E8FF);
-        g.drawCenteredString(screen.getFont(), "1.21.11  •  FABRIC", w / 2,
-                logoTop + 48, 0xFF83B9D8);
+        if (screen instanceof TitleScreen) {
+            int logoWidth = Math.min(360, w - 24);
+            int logoLeft = (w - logoWidth) / 2;
+            int logoTop = Math.max(12, h / 4 - 34);
+            g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 68, 0xB80A2945);
+            g.fill(logoLeft, logoTop, logoLeft + logoWidth, logoTop + 2, 0xFF83DFFF);
+            g.fill(logoLeft, logoTop + 66, logoLeft + logoWidth, logoTop + 68, 0x8879CFFF);
+            g.drawCenteredString(screen.getFont(), "P O L A R I X", w / 2, logoTop + 13, 0xFFFFFFFF);
+            g.drawCenteredString(screen.getFont(), "F R O S T E D   C L I E N T", w / 2,
+                    logoTop + 31, 0xFFB9E8FF);
+            g.drawCenteredString(screen.getFont(), "1.21.11  •  FABRIC", w / 2,
+                    logoTop + 48, 0xFF83B9D8);
+        } else if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) {
+            int headerW = Math.min(220, w - 20);
+            int headerX = (w - headerW) / 2;
+            g.fill(headerX, 8, headerX + headerW, 30, 0xB80A2945);
+            g.fill(headerX, 8, headerX + headerW, 10, 0xFF83DFFF);
+            g.fill(headerX, 28, headerX + headerW, 30, 0x8879CFFF);
+            g.drawCenteredString(screen.getFont(), "P O L A R I X  •  CLIENT", w / 2, 15, 0xFFEAF8FF);
+        }
+
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> container) {
+            int guiLeft = container.getGuiLeft();
+            int guiTop = container.getGuiTop();
+            for (var slot : container.getMenu().slots) {
+                int sx = guiLeft + slot.x;
+                int sy = guiTop + slot.y;
+                g.fill(sx - 1, sy - 1, sx + 17, sy, 0xFF3E91C1);
+                g.fill(sx - 1, sy, sx, sy + 17, 0xFF3E91C1);
+                g.fill(sx + 16, sy, sx + 17, sy + 17, 0xFF0B2943);
+                g.fill(sx - 1, sy + 17, sx + 17, sy + 18, 0xFF0B2943);
+            }
+        }
 
         // Repaint actual vanilla buttons in place; their click handling is unchanged.
         for (var child : screen.children()) {
