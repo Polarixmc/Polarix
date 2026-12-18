@@ -8,13 +8,13 @@ import net.minecraft.network.chat.Component;
 
 public final class PolarixScreen extends Screen {
     // Minecraft-inspired dark UI palette with icy POLARIX accents.
-    private static final int PANEL = 0xF0101010;
-    private static final int PANEL_EDGE = 0xFF555B62;
+    private static final int PANEL = 0xF00A2440;
+    private static final int PANEL_EDGE = 0xFF28618C;
     private static final int ICE = 0xFF8EDBFF;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int SLOT = 0xFF24282D;
-    private static final int SLOT_HIGHLIGHT = 0xFF737B83;
-    private static final int SLOT_SHADOW = 0xFF080A0C;
+    private static final int SLOT = 0xFF123A5C;
+    private static final int SLOT_HIGHLIGHT = 0xFF4D9BCB;
+    private static final int SLOT_SHADOW = 0xFF06172B;
 
     private static final String[] TABS = {
         "Combat", "Visuals", "HUD", "Modes", "Social", "Settings"
@@ -100,19 +100,19 @@ public final class PolarixScreen extends Screen {
         int panelColor = (alpha << 24) | 0x00102B46;
 
         // Recessed inventory-style window frame.
-        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0xFF050607);
-        graphics.fill(left - 1, top - 1, left + panelWidth + 1, top + panelHeight + 1, 0xFF777F87);
+        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0xFF041426);
+        graphics.fill(left - 1, top - 1, left + panelWidth + 1, top + panelHeight + 1, 0xFF347AA8);
         graphics.fill(left, top, left + panelWidth, top + panelHeight, panelColor);
-        graphics.fill(left + 2, top + 2, left + panelWidth - 2, top + 3, 0xFF333A42);
-        graphics.fill(left + 2, top + 2, left + 3, top + panelHeight - 2, 0xFF333A42);
-        graphics.fill(left + panelWidth - 3, top + 2, left + panelWidth - 2, top + panelHeight - 2, 0xFF07090B);
-        graphics.fill(left + 2, top + panelHeight - 3, left + panelWidth - 2, top + panelHeight - 2, 0xFF07090B);
-        graphics.fill(left + 7, top + 7, left + panelWidth - 7, top + 49, 0xAA20262D);
-        graphics.fill(left + 7, top + 49, left + panelWidth - 7, top + 50, 0xFF515B66);
+        graphics.fill(left + 2, top + 2, left + panelWidth - 2, top + 3, 0xFF1B527B);
+        graphics.fill(left + 2, top + 2, left + 3, top + panelHeight - 2, 0xFF1B527B);
+        graphics.fill(left + panelWidth - 3, top + 2, left + panelWidth - 2, top + panelHeight - 2, 0xFF08213A);
+        graphics.fill(left + 2, top + panelHeight - 3, left + panelWidth - 2, top + panelHeight - 2, 0xFF08213A);
+        graphics.fill(left + 7, top + 7, left + panelWidth - 7, top + 49, 0xAA16466B);
+        graphics.fill(left + 7, top + 49, left + panelWidth - 7, top + 50, 0xFF367CA8);
 
         graphics.drawString(this.font, "POLARIX", left + 18, top + 15, ICE, false);
-        graphics.drawString(this.font, "FROZEN BEYOND LIMITS", left + 18, top + 31, 0xFFBFC8D0, false);
-        graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFFBFC8D0, false);
+        graphics.drawString(this.font, "FROZEN BEYOND LIMITS", left + 18, top + 31, 0xFFD5F1FF, false);
+        graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFFD5F1FF, false);
 
         int tabGap = 5;
         int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * (TABS.length - 1)) / TABS.length);
@@ -127,8 +127,8 @@ public final class PolarixScreen extends Screen {
             drawTab(graphics, x, top + 59, tabWidth, TABS[i], selectedTab == i);
         }
 
-        graphics.fill(left + 20, top + 88, left + panelWidth - 20, top + 89, 0xFF07090B);
-        graphics.fill(left + 20, top + 89, left + panelWidth - 20, top + 90, 0xFF626B74);
+        graphics.fill(left + 20, top + 88, left + panelWidth - 20, top + 89, 0xFF08213A);
+        graphics.fill(left + 20, top + 89, left + panelWidth - 20, top + 90, 0xFF347AA8);
 
         int contentTop = top + 96;
         int contentBottom = top + panelHeight - 34;
@@ -148,7 +148,7 @@ public final class PolarixScreen extends Screen {
             int trackH = Math.max(12, contentHeight - 8);
             int thumbH = Math.max(18, trackH * contentHeight / (contentHeight + scrollMax));
             int thumbY = trackY + (trackH - thumbH) * tabScroll[selectedTab] / scrollMax;
-            graphics.fill(trackX, trackY, trackX + 3, trackY + trackH, 0x554C7896);
+            graphics.fill(trackX, trackY, trackX + 3, trackY + trackH, 0x55409BCB);
             graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xFF8EDBFF);
         }
 
@@ -156,8 +156,8 @@ public final class PolarixScreen extends Screen {
             drawSnow(graphics, left, top, panelWidth, panelHeight);
         }
 
-        graphics.drawString(this.font, "Made by @Arkogtag", left + 20, top + panelHeight - 23, 0xFF9CCBE8, false);
-        graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF789BB5, false);
+        graphics.drawString(this.font, "Made by @Arkogtag", left + 20, top + panelHeight - 23, 0xFF9EDCFF, false);
+        graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF79BFE8, false);
 
         super.render(graphics, mouseX, mouseY, partialTick);
         pose.popMatrix();
@@ -263,34 +263,34 @@ public final class PolarixScreen extends Screen {
 
     private void heading(GuiGraphics g, String text, int x, int y) {
         g.drawString(this.font, text, x, y, ICE, false);
-        g.fill(x, y + 11, x + 150, y + 12, 0xFF515B66);
+        g.fill(x, y + 11, x + 150, y + 12, 0xFF367CA8);
     }
 
     private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(this.font, text, x, y, 0xFFB8CFE0, false);
+        g.drawString(this.font, text, x, y, 0xFFC3E8FF, false);
     }
 
     private void button(GuiGraphics g, int x, int y, int width, String text, boolean active) {
         // Beveled, pixel-edged buttons inspired by Minecraft inventory controls.
-        int face = active ? 0xFF315B72 : SLOT;
-        g.fill(x - 1, y - 1, x + width + 1, y + 23, 0xFF050607);
+        int face = active ? 0xFF176A9C : SLOT;
+        g.fill(x - 1, y - 1, x + width + 1, y + 23, 0xFF041426);
         g.fill(x, y, x + width, y + 22, face);
         g.fill(x, y, x + width, y + 2, active ? 0xFFB5E9FF : SLOT_HIGHLIGHT);
-        g.fill(x, y + 2, x + 2, y + 20, active ? 0xFF759CB0 : 0xFF505860);
+        g.fill(x, y + 2, x + 2, y + 20, active ? 0xFF58B9E8 : 0xFF28658E);
         g.fill(x + width - 2, y + 2, x + width, y + 20, SLOT_SHADOW);
-        g.fill(x, y + 20, x + width, y + 22, active ? 0xFF173244 : SLOT_SHADOW);
+        g.fill(x, y + 20, x + width, y + 22, active ? 0xFF0B3558 : SLOT_SHADOW);
         g.drawCenteredString(this.font, text, x + width / 2, y + 7, WHITE);
     }
 
     private void drawTab(GuiGraphics g, int x, int y, int width, String label, boolean selected) {
-        int face = selected ? 0xFF344C5D : 0xFF24282D;
-        g.fill(x - 1, y - 1, x + width + 1, y + 25, 0xFF050607);
+        int face = selected ? 0xFF155B86 : 0xFF123A5C;
+        g.fill(x - 1, y - 1, x + width + 1, y + 25, 0xFF041426);
         g.fill(x, y, x + width, y + 24, face);
-        g.fill(x, y, x + width, y + 2, selected ? 0xFFB5E9FF : 0xFF737B83);
-        g.fill(x, y + 2, x + 2, y + 22, selected ? 0xFF7796A8 : 0xFF505860);
-        g.fill(x + width - 2, y + 2, x + width, y + 22, 0xFF080A0C);
-        g.fill(x, y + 22, x + width, y + 24, selected ? ICE : 0xFF080A0C);
-        g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFC2C8CE);
+        g.fill(x, y, x + width, y + 2, selected ? 0xFFB5E9FF : 0xFF4D9BCB);
+        g.fill(x, y + 2, x + 2, y + 22, selected ? 0xFF65C5F2 : 0xFF28658E);
+        g.fill(x + width - 2, y + 2, x + width, y + 22, 0xFF06172B);
+        g.fill(x, y + 22, x + width, y + 24, selected ? ICE : 0xFF06172B);
+        g.drawCenteredString(this.font, label, x + width / 2, y + 8, selected ? WHITE : 0xFFB9E4FA);
     }
 
     private String modeName() {
