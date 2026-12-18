@@ -338,35 +338,36 @@ public final class PolarixScreen extends Screen {
             }
         }
 
-        // Use the exact same origin and dimensions as drawSelectedPage().
+        // Content hit-testing follows the currently scrolled visual position.
+        double pageMouseY = mouseY + tabScroll[selectedTab];
         int x = left + 22 + 230;
         int y = top + 109;
 
-        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+        if (selectedTab == 0 && inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
             combatInfo = !combatInfo;
             return true;
         }
 
-        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+        if (selectedTab == 0 && inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
             armorDurability = !armorDurability;
             return true;
         }
-        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 117, 112, 22)) {
+        if (selectedTab == 0 && inside(mouseX, pageMouseY, x, y + 117, 112, 22)) {
             potionTimers = !potionTimers;
             return true;
         }
 
-        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 150, 112, 22)) {
+        if (selectedTab == 0 && inside(mouseX, pageMouseY, x, y + 150, 112, 22)) {
             customCrosshair = !customCrosshair;
             return true;
         }
 
         if (selectedTab == 1) {
-            if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+            if (inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
                 snowEnabled = !snowEnabled;
-            } else if (inside(mouseX, mouseY, x, y + 51, 112, 22)) {
+            } else if (inside(mouseX, pageMouseY, x, y + 51, 112, 22)) {
                 snowIntensity = snowIntensity % 3 + 1;
-            } else if (inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+            } else if (inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
                 fulbright = !fulbright;
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 mc.options.gamma().set(fulbright ? 16.0 : 1.0);
@@ -377,21 +378,21 @@ public final class PolarixScreen extends Screen {
         }
 
         if (selectedTab == 2) {
-            if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+            if (inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
                 hudKeystrokes = !hudKeystrokes;
                 return true;
             }
-            if (inside(mouseX, mouseY, x, y + 51, 112, 22)) {
+            if (inside(mouseX, pageMouseY, x, y + 51, 112, 22)) {
                 hudFps = !hudFps;
                 return true;
             }
-            if (inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+            if (inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
                 hudCoordinates = !hudCoordinates;
                 return true;
             }
         }
 
-        if (selectedTab == 3 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+        if (selectedTab == 3 && inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
             gameMode = (gameMode + 1) % 3;
             if (gameMode == 0) {
                 hudKeystrokes = true; hudFps = true; hudCoordinates = false; combatInfo = true;
@@ -405,9 +406,9 @@ public final class PolarixScreen extends Screen {
 
         if (selectedTab == 4) {
             int socialX = left + 22;
-            if (mouseY >= y + 20 && mouseY <= y + 42) {
+            if (pageMouseY >= y + 20 && pageMouseY <= y + 42) {
                 for (int i = 0; i < 4; i++) {
-                    if (inside(mouseX, mouseY, socialX + i * 82, y + 20, 76, 22)) {
+                    if (inside(mouseX, pageMouseY, socialX + i * 82, y + 20, 76, 22)) {
                         socialPage = i;
                         tabScroll[selectedTab] = 0;
                         return true;
@@ -416,7 +417,7 @@ public final class PolarixScreen extends Screen {
             }
         }
 
-        if (selectedTab == 5 && inside(mouseX, mouseY, x, y + 18, 112, 22)) {
+        if (selectedTab == 5 && inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
             menuOpacity = switch (menuOpacity) {
                 case 70 -> 85;
                 case 85 -> 92;
