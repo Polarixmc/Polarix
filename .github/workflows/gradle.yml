@@ -3,7 +3,7 @@ name: Build POLARIX
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'feature/**' ]
   workflow_dispatch:
 
 jobs:
