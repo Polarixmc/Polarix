@@ -147,6 +147,151 @@ Deno.serve(async (req: Request) => {
       return json({ profile: profiles[0] });
     }
 
+
+    const bearer = req.headers.get("Authorization") ?? "";
+    const sessionToken = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+    let actorUuid: string | null = null;
+    if (sessionToken && /^[0-9a-f]{64}$/i.test(sessionToken)) {
+      const sessionRows = await db(`polarix_sessions?token_hash=eq.${await sha256(sessionToken)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=minecraft_uuid`);
+      actorUuid = sessionRows?.[0]?.minecraft_uuid ?? null;
+    }
+
+    if (action !== "challenge" && action !== "verify" && action !== "me" && action !== "logout" && !actorUuid) {
+      return json({ error: "Unauthorized. Verify your Minecraft account first." }, 401);
+    }
+
+    const notify = async (receiver: string, kind: string, payload: unknown = {}) =>
+      db("polarix_notifications", "POST", {
+        receiver_uuid: receiver, kind, actor_uuid: actorUuid, payload,
+      }, "return=minimal");
+
+    if (action === "search_player") {
+      const name = String(input.name ?? "").trim();
+      if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return json({ error: "Enter a valid Minecraft username." }, 400);
+      const rows = await db(`polarix_profiles?minecraft_name=ilike.${encodeURIComponent(name)}&select=minecraft_uuid,minecraft_name,last_seen_at&limit=5`);
+      return json({ players: (rows ?? []).filter((p: any) => p.minecraft_uuid !== actorUuid) });
+    }
+
+    if (action === "friends") {
+      const links = await db(`polarix_friendships?or=(player_low.eq.${actorUuid},player_high.eq.${actorUuid})&select=player_low,player_high,created_at&order=created_at.desc`);
+      const ids = (links ?? []).map((r: any) => r.player_low === actorUuid ? r.player_high : r.player_low);
+      if (!ids.length) return json({ friends: [] });
+      const inList = ids.map((id: string) => id).join(",");
+      const [profiles, presences] = await Promise.all([
+        db(`polarix_profiles?minecraft_uuid=in.(${inList})&select=minecraft_uuid,minecraft_name,last_seen_at`),
+        db(`polarix_presence?minecraft_uuid=in.(${inList})&select=minecraft_uuid,status,server_name,updated_at`),
+      ]);
+      const presenceMap = new Map((presences ?? []).map((p: any) => [p.minecraft_uuid, p]));
+      return json({ friends: (profiles ?? []).map((p: any) => ({ ...p, presence: presenceMap.get(p.minecraft_uuid) ?? null })) });
+    }
+
+    if (action === "requests") {
+      const [incoming, outgoing] = await Promise.all([
+        db(`polarix_friend_requests?receiver_uuid=eq.${actorUuid}&select=id,sender_uuid,created_at&order=created_at.desc`),
+        db(`polarix_friend_requests?sender_uuid=eq.${actorUuid}&select=id,receiver_uuid,created_at&order=created_at.desc`),
+      ]);
+      const ids = [...(incoming ?? []).map((r: any) => r.sender_uuid), ...(outgoing ?? []).map((r: any) => r.receiver_uuid)];
+      const uniqueIds = [...new Set(ids)];
+      const profiles = uniqueIds.length ? await db(`polarix_profiles?minecraft_uuid=in.(${uniqueIds.join(",")})&select=minecraft_uuid,minecraft_name`) : [];
+      const names = new Map((profiles ?? []).map((p: any) => [p.minecraft_uuid, p.minecraft_name]));
+      return json({
+        incoming: (incoming ?? []).map((r: any) => ({ ...r, name: names.get(r.sender_uuid) ?? "Unknown" })),
+        outgoing: (outgoing ?? []).map((r: any) => ({ ...r, name: names.get(r.receiver_uuid) ?? "Unknown" })),
+      });
+    }
+
+    if (action === "send_request") {
+      const name = String(input.name ?? "").trim();
+      if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return json({ error: "Enter a valid Minecraft username." }, 400);
+      const targets = await db(`polarix_profiles?minecraft_name=ilike.${encodeURIComponent(name)}&select=minecraft_uuid,minecraft_name&limit=1`);
+      const target = targets?.[0];
+      if (!target) return json({ error: "That player hasn't connected to POLARIX Social yet." }, 404);
+      if (target.minecraft_uuid === actorUuid) return json({ error: "You can't add yourself." }, 400);
+      const low = [actorUuid, target.minecraft_uuid].sort()[0];
+      const high = [actorUuid, target.minecraft_uuid].sort()[1];
+      const existing = await db(`polarix_friendships?player_low=eq.${low}&player_high=eq.${high}&select=player_low`);
+      if (existing?.length) return json({ error: "You're already friends." }, 409);
+      const reverse = await db(`polarix_friend_requests?sender_uuid=eq.${target.minecraft_uuid}&receiver_uuid=eq.${actorUuid}&select=id`);
+      if (reverse?.length) return json({ error: "This player already sent you a request. Accept it in Requests." }, 409);
+      await db("polarix_friend_requests", "POST", { sender_uuid: actorUuid, receiver_uuid: target.minecraft_uuid }, "return=minimal");
+      await notify(target.minecraft_uuid, "friend_request", { name: (await db(`polarix_profiles?minecraft_uuid=eq.${actorUuid}&select=minecraft_name`))?.[0]?.minecraft_name });
+      return json({ ok: true, message: "Friend request sent." });
+    }
+
+    if (action === "respond_request") {
+      const id = String(input.requestId ?? "");
+      const accept = input.accept === true;
+      if (!uuidPattern.test(id)) return json({ error: "Invalid request." }, 400);
+      const requests = await db(`polarix_friend_requests?id=eq.${id}&receiver_uuid=eq.${actorUuid}&select=id,sender_uuid`);
+      if (!requests?.length) return json({ error: "Request not found." }, 404);
+      const other = requests[0].sender_uuid;
+      if (accept) {
+        const low = [actorUuid, other].sort()[0];
+        const high = [actorUuid, other].sort()[1];
+        await db("polarix_friendships", "POST", { player_low: low, player_high: high }, "resolution=ignore-duplicates,return=minimal");
+        await notify(other, "friend_accepted");
+      }
+      await db(`polarix_friend_requests?id=eq.${id}`, "DELETE");
+      return json({ ok: true });
+    }
+
+    if (action === "remove_friend") {
+      const other = String(input.uuid ?? "").toLowerCase();
+      if (!uuidPattern.test(other)) return json({ error: "Invalid player." }, 400);
+      const low = [actorUuid, other].sort()[0];
+      const high = [actorUuid, other].sort()[1];
+      await db(`polarix_friendships?player_low=eq.${low}&player_high=eq.${high}`, "DELETE");
+      return json({ ok: true });
+    }
+
+    if (action === "send_message") {
+      const receiver = String(input.receiverUuid ?? "").toLowerCase();
+      const body = String(input.body ?? "").trim();
+      if (!uuidPattern.test(receiver) || body.length < 1 || body.length > 1000) return json({ error: "Message must be 1–1000 characters." }, 400);
+      const low = [actorUuid, receiver].sort()[0];
+      const high = [actorUuid, receiver].sort()[1];
+      const friendship = await db(`polarix_friendships?player_low=eq.${low}&player_high=eq.${high}&select=player_low`);
+      if (!friendship?.length) return json({ error: "You can only message POLARIX friends." }, 403);
+      const messages = await db("polarix_messages", "POST", { sender_uuid: actorUuid, receiver_uuid: receiver, body }, "return=representation");
+      await notify(receiver, "message", { preview: body.slice(0, 80) });
+      return json({ message: messages?.[0] ?? { sent: true } });
+    }
+
+    if (action === "messages") {
+      const other = String(input.withUuid ?? "").toLowerCase();
+      if (!uuidPattern.test(other)) return json({ error: "Choose a friend first." }, 400);
+      const low = [actorUuid, other].sort()[0];
+      const high = [actorUuid, other].sort()[1];
+      const friendship = await db(`polarix_friendships?player_low=eq.${low}&player_high=eq.${high}&select=player_low`);
+      if (!friendship?.length) return json({ error: "You can only message POLARIX friends." }, 403);
+      const rows = await db(`polarix_messages?or=(and(sender_uuid.eq.${actorUuid},receiver_uuid.eq.${other}),and(sender_uuid.eq.${other},receiver_uuid.eq.${actorUuid}))&select=id,sender_uuid,receiver_uuid,body,created_at,read_at&order=created_at.asc&limit=100`);
+      await db(`polarix_messages?sender_uuid=eq.${other}&receiver_uuid=eq.${actorUuid}&read_at=is.null`, "PATCH", { read_at: new Date().toISOString() }, "return=minimal");
+      return json({ messages: rows ?? [] });
+    }
+
+    if (action === "notifications") {
+      const rows = await db(`polarix_notifications?receiver_uuid=eq.${actorUuid}&select=id,kind,actor_uuid,payload,created_at,read_at&order=created_at.desc&limit=50`);
+      return json({ notifications: rows ?? [] });
+    }
+
+    if (action === "mark_notification_read") {
+      const id = String(input.id ?? "");
+      if (!uuidPattern.test(id)) return json({ error: "Invalid notification." }, 400);
+      await db(`polarix_notifications?id=eq.${id}&receiver_uuid=eq.${actorUuid}&read_at=is.null`, "PATCH", { read_at: new Date().toISOString() }, "return=minimal");
+      return json({ ok: true });
+    }
+
+    if (action === "presence") {
+      const status = String(input.status ?? "online");
+      const serverName = String(input.serverName ?? "").slice(0, 100);
+      if (!["online", "away", "in_game", "offline"].includes(status)) return json({ error: "Invalid presence status." }, 400);
+      await db("polarix_presence?on_conflict=minecraft_uuid", "POST", {
+        minecraft_uuid: actorUuid, status, server_name: serverName || null, updated_at: new Date().toISOString(),
+      }, "resolution=merge-duplicates,return=minimal");
+      await db(`polarix_profiles?minecraft_uuid=eq.${actorUuid}`, "PATCH", { last_seen_at: new Date().toISOString() }, "return=minimal");
+      return json({ ok: true });
+    }
+
     return json({ error: "Unknown action" }, 400);
   } catch (error) {
     console.error("POLARIX Social request failed:", error instanceof Error ? error.message : "unknown error");

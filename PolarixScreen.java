@@ -227,6 +227,13 @@ public final class PolarixScreen extends Screen {
                 var user = net.minecraft.client.Minecraft.getInstance().getUser();
                 line(g, "Minecraft account: " + user.getName(), x, y + 57);
                 line(g, "Identity is read from your signed-in game session.", x, y + 78);
+                button(g, x + 230, y + 84, 112,
+                        PolarixSocialClient.isConnecting() ? "CONNECTING" :
+                        (PolarixSocialClient.isConnected() ? "CONNECTED" : "CONNECT"), PolarixSocialClient.isConnected());
+                line(g, PolarixSocialClient.status(), x, y + 114);
+                if (!PolarixSocialClient.lastError().isBlank()) {
+                    line(g, PolarixSocialClient.lastError(), x, y + 132);
+                }
                 switch (socialPage) {
                     case 0 -> {
                         heading(g, "Friends", x, y + 108);
@@ -419,6 +426,12 @@ public final class PolarixScreen extends Screen {
         }
 
         if (selectedTab == 4) {
+            if (inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
+                if (!PolarixSocialClient.isConnected() && !PolarixSocialClient.isConnecting()) {
+                    PolarixSocialClient.connect();
+                }
+                return true;
+            }
             int socialX = left + 22;
             if (pageMouseY >= y + 20 && pageMouseY <= y + 42) {
                 for (int i = 0; i < 4; i++) {

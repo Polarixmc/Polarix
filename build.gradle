@@ -19,7 +19,7 @@ sourceSets {
     main {
         java {
             srcDirs = ['.']
-            include 'PolarixClient.java', 'PolarixScreen.java'
+            include 'PolarixClient.java', 'PolarixScreen.java', 'PolarixSocialClient.java'
         }
         resources {
             srcDirs = ['.']
