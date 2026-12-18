@@ -1,0 +1,20 @@
+POLARIX - AUTOMATIC GITHUB BUILD
+
+This project includes a GitHub Actions workflow at:
+.github/workflows/build.yml
+
+HOW TO USE IT
+1. Sign in to https://github.com/ or create a free account.
+2. Create a new repository named POLARIX. Public or private is fine.
+3. On the new repository page, choose Add file > Upload files.
+4. Open the extracted POLARIX folder on your Mac. Upload the CONTENTS of that folder (including the hidden .github folder) into the repository root. Do not upload the outer POLARIX folder as an extra nested folder.
+   Tip: hidden files may be hidden in Finder. Press Command+Shift+Period to show hidden files.
+5. Commit the uploaded files to the main branch.
+6. Open the repository's Actions tab. Select "Build POLARIX Fabric Mod" if needed.
+7. Wait for the workflow to finish with a green check.
+8. Open the completed workflow run and download the artifact named POLARIX-fabric-1.21.11.
+9. Unzip that artifact. The mod JAR will be inside.
+
+If the build fails, open the failed run, copy the red error section, and share it so the source can be fixed.
+
+NOTE: This workflow automates compiling. It does not guarantee that the current source compiles; the first run may reveal code or dependency issues that need fixing. The uploaded artifact is a build output, not a verified gameplay test.

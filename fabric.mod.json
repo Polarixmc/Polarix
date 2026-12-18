@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "polarix",
+  "version": "${version}",
+  "name": "POLARIX",
+  "description": "A clean, icy-blue Minecraft client-side experience by @Arkogtag.",
+  "authors": ["@Arkogtag"],
+  "contact": {
+    "homepage": "https://modrinth.com/",
+    "sources": ""
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "gg.arkogtag.polarix.PolarixClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
