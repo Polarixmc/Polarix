@@ -260,17 +260,15 @@ public final class PolarixClient implements ClientModInitializer {
             g.drawCenteredString(screen.getFont(), "P O L A R I X  •  CLIENT", w / 2, 15, 0xFFEAF8FF);
         }
 
-        if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> container) {
-            int guiLeft = container.getGuiLeft();
-            int guiTop = container.getGuiTop();
-            for (var slot : container.getMenu().slots) {
-                int sx = guiLeft + slot.x;
-                int sy = guiTop + slot.y;
-                g.fill(sx - 1, sy - 1, sx + 17, sy, 0xFF3E91C1);
-                g.fill(sx - 1, sy, sx, sy + 17, 0xFF3E91C1);
-                g.fill(sx + 16, sy, sx + 17, sy + 17, 0xFF0B2943);
-                g.fill(sx - 1, sy + 17, sx + 17, sy + 18, 0xFF0B2943);
-            }
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
+            // Standard inventory-style frame. Slot contents and vanilla click logic remain untouched.
+            int panelLeft = (w - 176) / 2;
+            int panelTop = (h - 166) / 2;
+            g.fill(panelLeft - 3, panelTop - 3, panelLeft + 179, panelTop, 0xFF071D32);
+            g.fill(panelLeft - 3, panelTop, panelLeft, panelTop + 166, 0xFF55BCEB);
+            g.fill(panelLeft + 176, panelTop, panelLeft + 179, panelTop + 166, 0xFF174F77);
+            g.fill(panelLeft - 3, panelTop + 166, panelLeft + 179, panelTop + 169, 0xFF071D32);
+            g.fill(panelLeft + 3, panelTop + 3, panelLeft + 173, panelTop + 5, 0xFF8EDBFF);
         }
 
         // Repaint actual vanilla buttons in place; their click handling is unchanged.
