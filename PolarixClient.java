@@ -39,8 +39,8 @@ public final class PolarixClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenuKey.consumeClick()) {
-                if (client.screen instanceof PolarixScreen) {
-                    client.setScreen(null);
+                if (client.screen instanceof PolarixScreen polarix) {
+                    polarix.closeAnimated();
                 } else if (client.screen == null || client.screen instanceof TitleScreen) {
                     client.setScreen(new PolarixScreen());
                 }

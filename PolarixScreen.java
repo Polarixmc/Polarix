@@ -17,6 +17,23 @@ public final class PolarixScreen extends Screen {
     };
 
     private int selectedTab = 1;
+    private float openProgress = 0.0F;
+    private float tabIndicatorX = -1.0F;
+    private boolean closing = false;
+
+    public void closeAnimated() {
+        closing = true;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        float step = 0.16F;
+        openProgress = Math.max(0.0F, Math.min(1.0F, openProgress + (closing ? -step : step)));
+        if (closing && openProgress <= 0.0F) {
+            net.minecraft.client.Minecraft.getInstance().setScreen(null);
+        }
+    }
     private boolean snowEnabled = true;
     private boolean compactHud = false;
     private int snowIntensity = 2;
@@ -56,7 +73,15 @@ public final class PolarixScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0xB8081D31);
+        float eased = openProgress * openProgress * (3.0F - 2.0F * openProgress);
+        float scale = 0.94F + 0.06F * eased;
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(this.width / 2.0F, this.height / 2.0F, 0.0F);
+        pose.scale(scale, scale, 1.0F);
+        pose.translate(-this.width / 2.0F, -this.height / 2.0F, 0.0F);
+
+        graphics.fill(0, 0, this.width, this.height, ((int)(0xB8 * eased) << 24) | 0x00081D31);
         graphics.fill(0, 0, this.width, this.height / 2, 0x180F5A83);
         drawScreenSnow(graphics);
 
@@ -81,6 +106,11 @@ public final class PolarixScreen extends Screen {
         int tabGap = 5;
         int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * (TABS.length - 1)) / TABS.length);
 
+        float targetIndicatorX = left + 20 + selectedTab * (tabWidth + tabGap);
+        if (tabIndicatorX < 0.0F) tabIndicatorX = targetIndicatorX;
+        tabIndicatorX += (targetIndicatorX - tabIndicatorX) * 0.28F;
+        graphics.fill((int) tabIndicatorX, top + 81, (int) tabIndicatorX + tabWidth, top + 83, ICE);
+
         for (int i = 0; i < TABS.length; i++) {
             int x = left + 20 + i * (tabWidth + tabGap);
             drawTab(graphics, x, top + 59, tabWidth, TABS[i], selectedTab == i);
@@ -98,6 +128,7 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF789BB5, false);
 
         super.render(graphics, mouseX, mouseY, partialTick);
+        pose.popPose();
     }
 
     private void drawScreenSnow(GuiGraphics g) {
@@ -182,14 +213,17 @@ public final class PolarixScreen extends Screen {
     }
 
     private void button(GuiGraphics g, int x, int y, int width, String text, boolean active) {
-        int color = active ? 0xCC24577D : 0xAA304E68;
+        int color = active ? 0xCC2D709C : 0xAA304E68;
+        g.fill(x - 1, y - 1, x + width + 1, y + 23, 0x334FCBFF);
         g.fill(x, y, x + width, y + 22, color);
+        g.fill(x, y, x + width, y + 1, active ? 0xFFB7F0FF : 0x6679CFFF);
         g.fill(x, y + 20, x + width, y + 22, active ? ICE : 0x665F91B2);
         g.drawCenteredString(this.font, text, x + width / 2, y + 7, WHITE);
     }
 
     private void drawTab(GuiGraphics g, int x, int y, int width, String label, boolean selected) {
         g.fill(x, y, x + width, y + 24, selected ? 0xCC24577D : 0x66304E68);
+        g.fill(x, y, x + width, y + 1, selected ? 0xFFB7F0FF : 0x335F91B2);
 
         if (selected) {
             g.fill(x, y + 22, x + width, y + 24, ICE);
@@ -229,6 +263,7 @@ public final class PolarixScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (openProgress < 0.98F || closing) return true;
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
