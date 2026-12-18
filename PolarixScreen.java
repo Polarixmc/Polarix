@@ -38,6 +38,10 @@ public final class PolarixScreen extends Screen {
     private volatile JsonArray socialAlerts = new JsonArray();
     private volatile JsonArray socialPartyMembers = new JsonArray();
     private volatile JsonArray socialPartyInvites = new JsonArray();
+    private volatile JsonArray socialRanks = new JsonArray();
+    private volatile JsonObject socialCurrentRank = null;
+    private volatile boolean socialIsOwner = false;
+    private int selectedRankIndex = 0;
     private volatile JsonObject socialParty = null;
     private volatile String socialFeedback = "Connect to load your POLARIX Social data.";
     private String selectedFriendUuid = "";
@@ -195,10 +199,11 @@ public final class PolarixScreen extends Screen {
             int inputY = top + 109 + 145 - tabScroll[selectedTab];
             socialInput.setX(left + 22);
             socialInput.setY(inputY);
-            socialInput.setVisible(socialPage == 0 || socialPage == 2 || (socialPage == 4 && socialParty != null));
+            socialInput.setVisible(socialPage == 0 || socialPage == 2 || (socialPage == 4 && socialParty != null) || socialPage == 5);
             if (socialPage == 0) socialInput.setHint(Component.literal("Minecraft username"));
             else if (socialPage == 2) socialInput.setHint(Component.literal("Write a message"));
             else if (socialPage == 4) socialInput.setHint(Component.literal("Friend's Minecraft username"));
+            else if (socialPage == 5) socialInput.setHint(Component.literal("Rank name or player username"));
         } else if (socialInput != null) {
             socialInput.setVisible(false);
         }
@@ -264,10 +269,10 @@ public final class PolarixScreen extends Screen {
             }
             case 4 -> {
                 heading(g, "Social", x, y);
-                String[] pages = {"Friends", "Requests", "Messages", "Alerts", "Party"};
+                String[] pages = {"Friends", "Requests", "Messages", "Alerts", "Party", "Ranks"};
                 int pageWidth = 62;
                 for (int i = 0; i < pages.length; i++) {
-                    button(g, x + i * 66, y + 20, pageWidth, pages[i], socialPage == i);
+                    button(g, x + i * 53, y + 20, 50, pages[i], socialPage == i);
                 }
                 var user = net.minecraft.client.Minecraft.getInstance().getUser();
                 line(g, "Minecraft account: " + user.getName(), x, y + 57);
@@ -461,8 +466,8 @@ public final class PolarixScreen extends Screen {
             }
             int socialX = left + 22;
             if (pageMouseY >= y + 20 && pageMouseY <= y + 42) {
-                for (int i = 0; i < 5; i++) {
-                    if (inside(mouseX, pageMouseY, socialX + i * 66, y + 20, 62, 22)) {
+                for (int i = 0; i < 6; i++) {
+                    if (inside(mouseX, pageMouseY, socialX + i * 53, y + 20, 50, 22)) {
                         socialPage = i;
                         tabScroll[selectedTab] = 0;
                         lastSocialRefresh = 0L;
@@ -539,6 +544,11 @@ public final class PolarixScreen extends Screen {
                         return true;
                     }
                 }
+            } else if (socialPage == 5) {
+                if (inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) { createSocialRank(); return true; }
+                if (inside(mouseX, pageMouseY, socialX + 220, y + 170, 112, 22)) { if (!socialRanks.isEmpty()) selectedRankIndex = (selectedRankIndex + 1) % socialRanks.size(); return true; }
+                if (inside(mouseX, pageMouseY, socialX + 220, y + 195, 112, 22)) { assignSocialRank(); return true; }
+                if (inside(mouseX, pageMouseY, socialX + 220, y + 220, 112, 22)) { removeSocialRank(); return true; }
             } else if (socialPage == 4) {
                 if (socialParty == null && inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
                     createParty();
@@ -648,6 +658,25 @@ public final class PolarixScreen extends Screen {
                 if (socialAlerts.isEmpty()) line(g, "You're all caught up.", x, start + 30);
                 line(g, "Click an alert to mark it as read.", x, start + 25 + Math.min(12, socialAlerts.size()) * 25);
             }
+            case 5 -> {
+                heading(g, "Staff Ranks", x, start - 21);
+                String current = socialCurrentRank == null ? "Member" : string(socialCurrentRank, "name");
+                line(g, "Your rank: " + (socialIsOwner ? "Owner" : current), x, start + 3);
+                line(g, "Reserved Owner account: ArkoVrGtag", x, start + 22);
+                button(g, x + 220, y + 145, 112, "CREATE RANK", socialIsOwner);
+                String selected = socialRanks.isEmpty() ? "No ranks" : string(socialRanks.get(Math.floorMod(selectedRankIndex, socialRanks.size())).getAsJsonObject(), "name");
+                button(g, x + 220, y + 170, 112, "RANK: " + selected, false);
+                button(g, x + 220, y + 195, 112, "ASSIGN RANK", socialIsOwner);
+                button(g, x + 220, y + 220, 112, "REMOVE RANK", socialIsOwner);
+                for (int i = 0; i < Math.min(8, socialRanks.size()); i++) {
+                    JsonObject rank = socialRanks.get(i).getAsJsonObject();
+                    String label = string(rank, "prefix") + "  " + string(rank, "name");
+                    int color = 0xFF8EDBFF;
+                    try { color = 0xFF000000 | Integer.parseInt(string(rank, "color_hex").replace("#", ""), 16); } catch (Exception ignored) {}
+                    g.drawString(this.font, label, x, start + 50 + i * 18, color, false);
+                }
+                line(g, "Enter a rank name to create, or a player name to assign.", x, start + 205);
+            }
             case 4 -> {
                 if (socialParty == null) {
                     heading(g, "Party Invites", x, start - 21);
@@ -705,6 +734,13 @@ public final class PolarixScreen extends Screen {
         if (socialPage == 3) {
             PolarixSocialClient.request("notifications", new JsonObject()).thenAccept(result -> {
                 if (result.has("notifications")) socialAlerts = result.getAsJsonArray("notifications");
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+        }
+        if (socialPage == 5) {
+            PolarixSocialClient.request("ranks", new JsonObject()).thenAccept(result -> {
+                socialRanks = result.has("ranks") ? result.getAsJsonArray("ranks") : new JsonArray();
+                socialCurrentRank = result.has("currentRank") && result.get("currentRank").isJsonObject() ? result.getAsJsonObject("currentRank") : null;
+                socialIsOwner = result.has("isOwner") && result.get("isOwner").getAsBoolean();
             }).exceptionally(error -> { socialFeedback = message(error); return null; });
         }
         if (socialPage == 4) {
@@ -768,6 +804,26 @@ public final class PolarixScreen extends Screen {
         }).exceptionally(error -> { socialFeedback = message(error); return null; });
     }
 
+    private void createSocialRank() {
+        if (socialInput == null || socialInput.getValue().isBlank()) { socialFeedback = "Enter the new rank name first."; return; }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("name", socialInput.getValue().trim());
+        payload.addProperty("prefix", "[" + socialInput.getValue().trim().toUpperCase() + "]");
+        payload.addProperty("color", "#8EDBFF");
+        PolarixSocialClient.request("create_rank", payload).thenAccept(result -> { socialFeedback = "Rank created."; socialInput.setValue(""); lastSocialRefresh = 0L; }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+    private void assignSocialRank() {
+        if (socialInput == null || socialInput.getValue().isBlank() || socialRanks.isEmpty()) { socialFeedback = "Enter a Minecraft username and select a rank."; return; }
+        JsonObject rank = socialRanks.get(Math.floorMod(selectedRankIndex, socialRanks.size())).getAsJsonObject();
+        JsonObject payload = new JsonObject(); payload.addProperty("username", socialInput.getValue().trim()); payload.addProperty("rankName", string(rank, "name"));
+        PolarixSocialClient.request("assign_rank", payload).thenAccept(result -> { socialFeedback = "Rank assigned."; socialInput.setValue(""); }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+    private void removeSocialRank() {
+        if (socialInput == null || socialInput.getValue().isBlank()) { socialFeedback = "Enter the player's Minecraft username."; return; }
+        JsonObject payload = new JsonObject(); payload.addProperty("username", socialInput.getValue().trim());
+        PolarixSocialClient.request("remove_rank", payload).thenAccept(result -> { socialFeedback = "Rank removed."; socialInput.setValue(""); }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
     private void createParty() {
         PolarixSocialClient.request("create_party", new JsonObject()).thenAccept(result -> {
             socialFeedback = "Party created. Invite your friends!";
@@ -819,7 +875,7 @@ public final class PolarixScreen extends Screen {
             case 2 -> 130;
             case 3 -> 80;
             case 4 -> 300;
-            case 5 -> 90;
+            case 5 -> 250;
             default -> 0;
         };
     }

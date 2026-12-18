@@ -113,6 +113,27 @@ Deno.serve(async (req: Request) => {
         last_seen_at: new Date().toISOString(),
       }, "resolution=merge-duplicates,return=minimal");
 
+
+      // One-time Owner bootstrap: only the verified Mojang account with the reserved name can claim it.
+      const bootstrapRows = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_username,owner_uuid");
+      const bootstrap = bootstrapRows?.[0];
+      if (bootstrap && String(bootstrap.owner_username).toLowerCase() === String(verified.name).toLowerCase()) {
+        if (!bootstrap.owner_uuid) {
+          await db("polarix_rank_bootstrap?singleton=eq.true&owner_uuid=is.null", "PATCH",
+            { owner_uuid: challenge.expected_uuid, claimed_at: new Date().toISOString() }, "return=minimal");
+        }
+      }
+      const ownerRows = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_uuid");
+      if (ownerRows?.[0]?.owner_uuid === challenge.expected_uuid) {
+        const ownerRank = await db("polarix_ranks?name=eq.Owner&select=id&limit=1");
+        if (ownerRank?.[0]?.id) {
+          await db("polarix_rank_assignments?player_uuid=eq." + challenge.expected_uuid, "DELETE");
+          await db("polarix_rank_assignments", "POST", {
+            player_uuid: challenge.expected_uuid, rank_id: ownerRank[0].id, assigned_by: challenge.expected_uuid
+          }, "resolution=merge-duplicates,return=minimal");
+        }
+      }
+
       const token = randomHex(32);
       const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
       await db("polarix_sessions", "POST", {
@@ -391,6 +412,80 @@ Deno.serve(async (req: Request) => {
       }
       await db("polarix_party_members?party_id=eq." + partyId + "&player_uuid=eq." + actorUuid, "DELETE");
       return json({ ok: true, disbanded: false });
+    }
+
+
+    if (action === "ranks") {
+      const [ranks, assignment] = await Promise.all([
+        db("polarix_ranks?select=id,name,prefix,color_hex,permissions,priority,is_system&order=priority.desc"),
+        db("polarix_rank_assignments?player_uuid=eq." + actorUuid + "&select=rank_id")
+      ]);
+      const current = assignment?.[0]?.rank_id
+        ? (ranks ?? []).find((r: any) => r.id === assignment[0].rank_id) ?? null : null;
+      const bootstrap = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_uuid");
+      return json({ ranks: ranks ?? [], currentRank: current,
+        isOwner: bootstrap?.[0]?.owner_uuid === actorUuid });
+    }
+
+    const getActorRank = async () => {
+      const rows = await db("polarix_rank_assignments?player_uuid=eq." + actorUuid + "&select=rank_id");
+      if (!rows?.length) return null;
+      const ranks = await db("polarix_ranks?id=eq." + rows[0].rank_id + "&select=id,name,priority,permissions");
+      return ranks?.[0] ?? null;
+    };
+    const canManageRanks = async (permission: string) => {
+      const bootstrap = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_uuid");
+      if (bootstrap?.[0]?.owner_uuid === actorUuid) return true;
+      const rank = await getActorRank();
+      const permissions = Array.isArray(rank?.permissions) ? rank.permissions : [];
+      return permissions.includes("*") || permissions.includes(permission);
+    };
+
+    if (action === "create_rank") {
+      if (!(await canManageRanks("manage_ranks"))) return json({ error: "Only staff with rank-management permission can create ranks." }, 403);
+      const name = String(input.name ?? "").trim();
+      const prefix = String(input.prefix ?? "").trim().slice(0, 20);
+      const color = String(input.color ?? "#8EDBFF");
+      const permissions = Array.isArray(input.permissions) ? input.permissions.filter((p: any) => typeof p === "string").slice(0, 20) : [];
+      if (!/^[A-Za-z0-9 _-]{1,32}$/.test(name) || !/^#[0-9A-Fa-f]{6}$/.test(color)) return json({ error: "Enter a valid rank name and hex color." }, 400);
+      const result = await db("polarix_ranks", "POST", {
+        name, prefix, color_hex: color, permissions, priority: 100
+      }, "return=representation");
+      return json({ ok: true, rank: result?.[0] ?? null });
+    }
+
+    if (action === "assign_rank") {
+      if (!(await canManageRanks("assign_ranks"))) return json({ error: "You don't have permission to assign ranks." }, 403);
+      const targetName = String(input.username ?? "").trim();
+      const rankName = String(input.rankName ?? "").trim();
+      if (!/^[A-Za-z0-9_]{1,16}$/.test(targetName)) return json({ error: "Enter a valid Minecraft username." }, 400);
+      const targets = await db("polarix_profiles?minecraft_name=ilike." + encodeURIComponent(targetName) + "&select=minecraft_uuid,minecraft_name&limit=1");
+      const target = targets?.[0];
+      if (!target) return json({ error: "That player hasn't connected to POLARIX Social yet." }, 404);
+      const ranks = await db("polarix_ranks?name=eq." + encodeURIComponent(rankName) + "&select=id,name,priority");
+      const chosen = ranks?.[0];
+      if (!chosen) return json({ error: "Rank not found." }, 404);
+      const actorRank = await getActorRank();
+      const bootstrap = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_uuid");
+      const isOwner = bootstrap?.[0]?.owner_uuid === actorUuid;
+      if (chosen.name === "Owner" && !isOwner) return json({ error: "Only the Owner can assign the Owner rank." }, 403);
+      if (!isOwner && actorRank && chosen.priority >= actorRank.priority) return json({ error: "You can only assign ranks below your own rank." }, 403);
+      await db("polarix_rank_assignments?player_uuid=eq." + target.minecraft_uuid, "DELETE");
+      await db("polarix_rank_assignments", "POST", {
+        player_uuid: target.minecraft_uuid, rank_id: chosen.id, assigned_by: actorUuid
+      }, "resolution=merge-duplicates,return=minimal");
+      return json({ ok: true, username: target.minecraft_name, rank: chosen.name });
+    }
+
+    if (action === "remove_rank") {
+      if (!(await canManageRanks("assign_ranks"))) return json({ error: "You don't have permission to remove ranks." }, 403);
+      const targetName = String(input.username ?? "").trim();
+      const targets = await db("polarix_profiles?minecraft_name=ilike." + encodeURIComponent(targetName) + "&select=minecraft_uuid&limit=1");
+      if (!targets?.length) return json({ error: "Player not found." }, 404);
+      const bootstrap = await db("polarix_rank_bootstrap?singleton=eq.true&select=owner_uuid");
+      if (targets[0].minecraft_uuid === bootstrap?.[0]?.owner_uuid) return json({ error: "The Owner rank cannot be removed." }, 403);
+      await db("polarix_rank_assignments?player_uuid=eq." + targets[0].minecraft_uuid, "DELETE");
+      return json({ ok: true });
     }
 
     if (action === "presence") {
