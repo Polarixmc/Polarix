@@ -13,7 +13,7 @@ public final class PolarixScreen extends Screen {
     private static final int WHITE = 0xFFEAF8FF;
 
     private static final String[] TABS = {
-        "Combat", "Visuals", "HUD", "Modes", "Settings"
+        "Combat", "Visuals", "HUD", "Modes", "Social", "Settings"
     };
 
     private int selectedTab = 1;
@@ -79,7 +79,7 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "1.21.11  •  FABRIC", left + panelWidth - 116, top + 23, 0xFF91B6D0, false);
 
         int tabGap = 5;
-        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * 4) / 5);
+        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * (TABS.length - 1)) / TABS.length);
 
         for (int i = 0; i < TABS.length; i++) {
             int x = left + 20 + i * (tabWidth + tabGap);
@@ -154,6 +154,16 @@ public final class PolarixScreen extends Screen {
                 line(g, "Presets control which HUD widgets are enabled.", x, y + 76);
             }
             case 4 -> {
+                heading(g, "Minecraft Account", x, y);
+                var user = net.minecraft.client.Minecraft.getInstance().getUser();
+                line(g, "Detected from your Minecraft launcher session:", x, y + 25);
+                line(g, "Username: " + user.getName(), x, y + 52);
+                var profileId = user.getProfileId();
+                line(g, "Minecraft UUID: " + (profileId == null ? "Unavailable" : profileId.toString()), x, y + 79);
+                line(g, "No separate POLARIX account or password is needed.", x, y + 111);
+                line(g, "Friends, chat and online status need the hosted service.", x, y + 138);
+            }
+            case 5 -> {
                 heading(g, "Settings", x, y);
                 line(g, "Menu opacity", x, y + 25);
                 button(g, x + 230, y + 18, 112, menuOpacity + "%", false);
@@ -233,7 +243,7 @@ public final class PolarixScreen extends Screen {
         int top = (this.height - panelHeight) / 2;
 
         int tabGap = 5;
-        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * 4) / 5);
+        int tabWidth = Math.max(1, (panelWidth - 40 - tabGap * (TABS.length - 1)) / TABS.length);
 
         if (mouseY >= top + 59 && mouseY <= top + 83) {
             for (int i = 0; i < TABS.length; i++) {

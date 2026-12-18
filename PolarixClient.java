@@ -92,12 +92,11 @@ public final class PolarixClient implements ClientModInitializer {
         }
 
         if (PolarixScreen.showArmorDurability()) {
-            var armorItems = mc.player.getInventory().armor;
             String[] slots = {"BOOTS", "LEGS", "CHEST", "HELM"};
             int y = 132;
-            for (int i = 0; i < armorItems.size(); i++) {
-                var stack = armorItems.get(i);
-                if (stack.isEmpty()) continue;
+            int i = 0;
+            for (var stack : mc.player.getArmorSlots()) {
+                if (stack.isEmpty()) { i++; continue; }
                 int max = stack.getMaxDamage();
                 int remaining = max > 0 ? max - stack.getDamageValue() : 0;
                 int percent = max > 0 ? Math.max(0, remaining * 100 / max) : 100;
@@ -108,6 +107,7 @@ public final class PolarixClient implements ClientModInitializer {
                 g.fill(13, y + 15, 145, y + 18, 0x884D6A80);
                 g.fill(13, y + 15, 13 + (132 * percent / 100), y + 18, color);
                 y += 25;
+                i++;
             }
         }
 
