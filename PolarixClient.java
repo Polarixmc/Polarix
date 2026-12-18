@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import org.lwjgl.glfw.GLFW;
@@ -275,7 +275,7 @@ public final class PolarixClient implements ClientModInitializer {
 
         // Repaint actual vanilla buttons in place; their click handling is unchanged.
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget)) {
+            if (!(child instanceof Button widget)) {
                 continue;
             }
 
@@ -299,9 +299,10 @@ public final class PolarixClient implements ClientModInitializer {
                     y + (bh - 8) / 2, hovered ? 0xFFFFFFFF : 0xFFEAF8FF);
         }
 
-        // Footer branding.
-        g.fill(0, h - 13, w, h, 0x8A09243B);
-        g.drawCenteredString(screen.getFont(), "P O L A R I X   •   F R O S T E D   C L I E N T",
-                w / 2, h - 10, 0xFFEAF8FF);
+        if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) {
+            g.fill(0, h - 13, w, h, 0x8A09243B);
+            g.drawCenteredString(screen.getFont(), "P O L A R I X   •   F R O S T E D   C L I E N T",
+                    w / 2, h - 10, 0xFFEAF8FF);
+        }
     }
 }
