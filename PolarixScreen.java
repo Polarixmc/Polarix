@@ -451,51 +451,56 @@ public final class PolarixScreen extends Screen {
                 return true;
             }
             if (socialPage == 0) {
-                int row = socialRowAt(pageMouseY, y + 172, socialFriends.size());
-                if (row >= 0) {
-                    JsonObject friend = socialFriends.get(row).getAsJsonObject();
-                    selectedFriendUuid = string(friend, "minecraft_uuid");
-                    selectedFriendName = string(friend, "minecraft_name");
-                    socialFeedback = "Selected " + selectedFriendName + ". Open Messages to chat.";
-                    return true;
+                if (inside(mouseX, pageMouseY, socialX, y + 184, 205, 22)) {
+                    int row = socialRowAt(pageMouseY, y + 184, socialFriends.size());
+                    if (row >= 0) {
+                        JsonObject friend = socialFriends.get(row).getAsJsonObject();
+                        selectedFriendUuid = string(friend, "minecraft_uuid");
+                        selectedFriendName = string(friend, "minecraft_name");
+                        socialFeedback = "Selected " + selectedFriendName + ". Open Messages to chat.";
+                        return true;
+                    }
                 }
             } else if (socialPage == 1) {
-                int row = socialRowAt(pageMouseY, y + 145, socialIncoming.size());
-                if (row >= 0) {
+                int row = (int) ((pageMouseY - (y + 162)) / 26.0);
+                if (row >= 0 && row < socialIncoming.size()) {
                     JsonObject request = socialIncoming.get(row).getAsJsonObject();
-                    respondToRequest(string(request, "id"), true);
-                    return true;
-                }
-                int declineRow = socialRowAt(pageMouseY, y + 145, socialIncoming.size(), socialX + 235);
-                if (declineRow >= 0) {
-                    JsonObject request = socialIncoming.get(declineRow).getAsJsonObject();
-                    respondToRequest(string(request, "id"), false);
-                    return true;
+                    if (inside(mouseX, pageMouseY, socialX + 170, y + 162 + row * 26, 76, 22)) {
+                        respondToRequest(string(request, "id"), true);
+                        return true;
+                    }
+                    if (inside(mouseX, pageMouseY, socialX + 250, y + 162 + row * 26, 76, 22)) {
+                        respondToRequest(string(request, "id"), false);
+                        return true;
+                    }
                 }
             } else if (socialPage == 2) {
                 if (inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
                     sendSocialMessage();
                     return true;
                 }
-                int row = socialRowAt(pageMouseY, y + 120, socialFriends.size());
-                if (row >= 0) {
-                    JsonObject friend = socialFriends.get(row).getAsJsonObject();
-                    selectedFriendUuid = string(friend, "minecraft_uuid");
-                    selectedFriendName = string(friend, "minecraft_name");
-                    loadMessages();
-                    return true;
+                for (int i = 0; i < Math.min(4, socialFriends.size()); i++) {
+                    if (inside(mouseX, pageMouseY, socialX + i * 82, y + 166, 78, 22)) {
+                        JsonObject friend = socialFriends.get(i).getAsJsonObject();
+                        selectedFriendUuid = string(friend, "minecraft_uuid");
+                        selectedFriendName = string(friend, "minecraft_name");
+                        loadMessages();
+                        return true;
+                    }
                 }
             } else if (socialPage == 3) {
-                int row = socialRowAt(pageMouseY, y + 145, socialAlerts.size());
-                if (row >= 0) {
-                    JsonObject alert = socialAlerts.get(row).getAsJsonObject();
-                    if (!alert.has("read_at") || alert.get("read_at").isJsonNull()) {
-                        JsonObject payload = new JsonObject();
-                        payload.addProperty("id", string(alert, "id"));
-                        PolarixSocialClient.request("mark_notification_read", payload);
-                        lastSocialRefresh = 0L;
+                if (inside(mouseX, pageMouseY, socialX, y + 162, 310, 22)) {
+                    int row = socialRowAt(pageMouseY, y + 162, socialAlerts.size());
+                    if (row >= 0) {
+                        JsonObject alert = socialAlerts.get(row).getAsJsonObject();
+                        if (!alert.has("read_at") || alert.get("read_at").isJsonNull()) {
+                            JsonObject payload = new JsonObject();
+                            payload.addProperty("id", string(alert, "id"));
+                            PolarixSocialClient.request("mark_notification_read", payload);
+                            lastSocialRefresh = 0L;
+                        }
+                        return true;
                     }
-                    return true;
                 }
             }
         }
@@ -588,14 +593,7 @@ public final class PolarixScreen extends Screen {
     }
 
     private int socialRowAt(double mouseY, int firstY, int count) {
-        return socialRowAt(mouseY, firstY, count, (this.width - panelWidth()) / 2 + 22);
-    }
-
-    private int socialRowAt(double mouseY, int firstY, int count, int x) {
-        if (mouseY < firstY || x > 0 && x != (this.width - panelWidth()) / 2 + 22) {
-            int offset = x == (this.width - panelWidth()) / 2 + 22 ? 0 : 1;
-            if (offset == 0) return -1;
-        }
+        if (mouseY < firstY) return -1;
         int row = (int) ((mouseY - firstY) / 25.0);
         return row >= 0 && row < count ? row : -1;
     }
