@@ -281,6 +281,118 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
+
+    if (action === "create_party") {
+      const memberships = await db("polarix_party_members?player_uuid=eq." + actorUuid + "&select=party_id");
+      if (memberships?.length) return json({ error: "Leave your current party before creating another." }, 409);
+      const profiles = await db("polarix_profiles?minecraft_uuid=eq." + actorUuid + "&select=minecraft_name");
+      const leaderName = profiles?.[0]?.minecraft_name ?? "Player";
+      const requestedName = String(input.name ?? "").trim();
+      const partyName = (requestedName || (leaderName + "'s Party")).slice(0, 32);
+      const parties = await db("polarix_parties", "POST", { leader_uuid: actorUuid, name: partyName }, "return=representation");
+      const party = parties?.[0];
+      if (!party?.id) return json({ error: "Could not create party." }, 500);
+      await db("polarix_party_members", "POST", { party_id: party.id, player_uuid: actorUuid }, "return=minimal");
+      return json({ ok: true, party });
+    }
+
+    if (action === "party") {
+      const memberships = await db("polarix_party_members?player_uuid=eq." + actorUuid + "&select=party_id,joined_at");
+      if (!memberships?.length) return json({ party: null, members: [] });
+      const partyId = memberships[0].party_id;
+      const parties = await db("polarix_parties?id=eq." + partyId + "&select=id,name,leader_uuid,created_at");
+      if (!parties?.length) return json({ party: null, members: [] });
+      const memberRows = await db("polarix_party_members?party_id=eq." + partyId + "&select=player_uuid,joined_at&order=joined_at.asc");
+      const ids = (memberRows ?? []).map((m: any) => m.player_uuid);
+      const profiles = ids.length ? await db("polarix_profiles?minecraft_uuid=in.(" + ids.join(",") + ")&select=minecraft_uuid,minecraft_name") : [];
+      const names = new Map((profiles ?? []).map((p: any) => [p.minecraft_uuid, p.minecraft_name]));
+      return json({ party: parties[0], members: (memberRows ?? []).map((m: any) => ({
+        uuid: m.player_uuid, name: names.get(m.player_uuid) ?? "Unknown",
+        leader: m.player_uuid === parties[0].leader_uuid, joinedAt: m.joined_at,
+      })) });
+    }
+
+    if (action === "invite_party") {
+      const name = String(input.name ?? "").trim();
+      if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return json({ error: "Enter a valid Minecraft username." }, 400);
+      const memberships = await db("polarix_party_members?player_uuid=eq." + actorUuid + "&select=party_id");
+      if (!memberships?.length) return json({ error: "Create or join a party first." }, 409);
+      const partyId = memberships[0].party_id;
+      const parties = await db("polarix_parties?id=eq." + partyId + "&select=id,name,leader_uuid");
+      const party = parties?.[0];
+      if (!party || party.leader_uuid !== actorUuid) return json({ error: "Only the party leader can invite players." }, 403);
+      const targets = await db("polarix_profiles?minecraft_name=ilike." + encodeURIComponent(name) + "&select=minecraft_uuid,minecraft_name&limit=1");
+      const target = targets?.[0];
+      if (!target) return json({ error: "That player hasn't connected to POLARIX Social yet." }, 404);
+      if (target.minecraft_uuid === actorUuid) return json({ error: "You are already in your party." }, 400);
+      const low = [actorUuid, target.minecraft_uuid].sort()[0];
+      const high = [actorUuid, target.minecraft_uuid].sort()[1];
+      const [memberRows, friendRows] = await Promise.all([
+        db("polarix_party_members?party_id=eq." + partyId + "&select=player_uuid"),
+        db("polarix_friendships?player_low=eq." + low + "&player_high=eq." + high + "&select=player_low"),
+      ]);
+      if ((memberRows ?? []).some((m: any) => m.player_uuid === target.minecraft_uuid)) return json({ error: "That player is already in your party." }, 409);
+      if ((memberRows ?? []).length >= 8) return json({ error: "Your party is full (8 players maximum)." }, 409);
+      if (!friendRows?.length) return json({ error: "You can only invite POLARIX friends." }, 403);
+      const existing = await db("polarix_party_invites?party_id=eq." + partyId + "&receiver_uuid=eq." + target.minecraft_uuid + "&status=eq.pending&select=id");
+      if (existing?.length) return json({ error: "That player already has a pending invite." }, 409);
+      await db("polarix_party_invites", "POST", { party_id: partyId, sender_uuid: actorUuid, receiver_uuid: target.minecraft_uuid }, "return=minimal");
+      const actor = await db("polarix_profiles?minecraft_uuid=eq." + actorUuid + "&select=minecraft_name");
+      await notify(target.minecraft_uuid, "party_invite", { partyId, partyName: party.name, senderName: actor?.[0]?.minecraft_name ?? "A friend" });
+      return json({ ok: true, message: "Party invite sent to " + target.minecraft_name + "." });
+    }
+
+    if (action === "party_invites") {
+      const invites = await db("polarix_party_invites?receiver_uuid=eq." + actorUuid + "&status=eq.pending&select=id,party_id,sender_uuid,created_at&order=created_at.desc");
+      const partyIds = [...new Set((invites ?? []).map((i: any) => i.party_id))];
+      const senderIds = [...new Set((invites ?? []).map((i: any) => i.sender_uuid))];
+      const [parties, profiles] = await Promise.all([
+        partyIds.length ? db("polarix_parties?id=in.(" + partyIds.join(",") + ")&select=id,name") : [],
+        senderIds.length ? db("polarix_profiles?minecraft_uuid=in.(" + senderIds.join(",") + ")&select=minecraft_uuid,minecraft_name") : [],
+      ]);
+      const partyNames = new Map((parties ?? []).map((p: any) => [p.id, p.name]));
+      const senderNames = new Map((profiles ?? []).map((p: any) => [p.minecraft_uuid, p.minecraft_name]));
+      return json({ invites: (invites ?? []).map((i: any) => ({
+        id: i.id, partyId: i.party_id, partyName: partyNames.get(i.party_id) ?? "Party",
+        senderUuid: i.sender_uuid, senderName: senderNames.get(i.sender_uuid) ?? "Unknown", createdAt: i.created_at,
+      })) });
+    }
+
+    if (action === "respond_party_invite") {
+      const inviteId = String(input.inviteId ?? "");
+      const accept = input.accept === true;
+      if (!uuidPattern.test(inviteId)) return json({ error: "Invalid party invitation." }, 400);
+      const invites = await db("polarix_party_invites?id=eq." + inviteId + "&receiver_uuid=eq." + actorUuid + "&status=eq.pending&select=id,party_id,sender_uuid");
+      const invite = invites?.[0];
+      if (!invite) return json({ error: "Invitation not found or already handled." }, 404);
+      if (accept) {
+        const current = await db("polarix_party_members?player_uuid=eq." + actorUuid + "&select=party_id");
+        if (current?.length) return json({ error: "Leave your current party before accepting another invite." }, 409);
+        const members = await db("polarix_party_members?party_id=eq." + invite.party_id + "&select=player_uuid");
+        if ((members ?? []).length >= 8) return json({ error: "That party is full." }, 409);
+        const party = await db("polarix_parties?id=eq." + invite.party_id + "&select=id,name,leader_uuid");
+        if (!party?.length) return json({ error: "That party no longer exists." }, 404);
+        await db("polarix_party_members", "POST", { party_id: invite.party_id, player_uuid: actorUuid }, "return=minimal");
+        await notify(party[0].leader_uuid, "party_joined", { playerUuid: actorUuid });
+      }
+      await db("polarix_party_invites?id=eq." + inviteId + "&receiver_uuid=eq." + actorUuid + "&status=eq.pending",
+        "PATCH", { status: accept ? "accepted" : "declined" }, "return=minimal");
+      return json({ ok: true, accepted: accept });
+    }
+
+    if (action === "leave_party") {
+      const memberships = await db("polarix_party_members?player_uuid=eq." + actorUuid + "&select=party_id");
+      if (!memberships?.length) return json({ error: "You are not in a party." }, 404);
+      const partyId = memberships[0].party_id;
+      const parties = await db("polarix_parties?id=eq." + partyId + "&select=id,leader_uuid");
+      if (parties?.[0]?.leader_uuid === actorUuid) {
+        await db("polarix_parties?id=eq." + partyId, "DELETE");
+        return json({ ok: true, disbanded: true });
+      }
+      await db("polarix_party_members?party_id=eq." + partyId + "&player_uuid=eq." + actorUuid, "DELETE");
+      return json({ ok: true, disbanded: false });
+    }
+
     if (action === "presence") {
       const status = String(input.status ?? "online");
       const serverName = String(input.serverName ?? "").slice(0, 100);

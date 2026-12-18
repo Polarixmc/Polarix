@@ -36,6 +36,9 @@ public final class PolarixScreen extends Screen {
     private volatile JsonArray socialOutgoing = new JsonArray();
     private volatile JsonArray socialMessages = new JsonArray();
     private volatile JsonArray socialAlerts = new JsonArray();
+    private volatile JsonArray socialPartyMembers = new JsonArray();
+    private volatile JsonArray socialPartyInvites = new JsonArray();
+    private volatile JsonObject socialParty = null;
     private volatile String socialFeedback = "Connect to load your POLARIX Social data.";
     private String selectedFriendUuid = "";
     private String selectedFriendName = "";
@@ -179,9 +182,10 @@ public final class PolarixScreen extends Screen {
             int inputY = top + 109 + 145 - tabScroll[selectedTab];
             socialInput.setX(left + 22);
             socialInput.setY(inputY);
-            socialInput.setVisible(socialPage == 0 || socialPage == 2);
+            socialInput.setVisible(socialPage == 0 || socialPage == 2 || (socialPage == 4 && socialParty != null));
             if (socialPage == 0) socialInput.setHint(Component.literal("Minecraft username"));
             else if (socialPage == 2) socialInput.setHint(Component.literal("Write a message"));
+            else if (socialPage == 4) socialInput.setHint(Component.literal("Friend's Minecraft username"));
         } else if (socialInput != null) {
             socialInput.setVisible(false);
         }
@@ -247,10 +251,10 @@ public final class PolarixScreen extends Screen {
             }
             case 4 -> {
                 heading(g, "Social", x, y);
-                String[] pages = {"Friends", "Requests", "Messages", "Alerts"};
-                int pageWidth = 76;
+                String[] pages = {"Friends", "Requests", "Messages", "Alerts", "Party"};
+                int pageWidth = 62;
                 for (int i = 0; i < pages.length; i++) {
-                    button(g, x + i * 82, y + 20, pageWidth, pages[i], socialPage == i);
+                    button(g, x + i * 66, y + 20, pageWidth, pages[i], socialPage == i);
                 }
                 var user = net.minecraft.client.Minecraft.getInstance().getUser();
                 line(g, "Minecraft account: " + user.getName(), x, y + 57);
@@ -444,8 +448,8 @@ public final class PolarixScreen extends Screen {
             }
             int socialX = left + 22;
             if (pageMouseY >= y + 20 && pageMouseY <= y + 42) {
-                for (int i = 0; i < 4; i++) {
-                    if (inside(mouseX, pageMouseY, socialX + i * 82, y + 20, 76, 22)) {
+                for (int i = 0; i < 5; i++) {
+                    if (inside(mouseX, pageMouseY, socialX + i * 66, y + 20, 62, 22)) {
                         socialPage = i;
                         tabScroll[selectedTab] = 0;
                         lastSocialRefresh = 0L;
@@ -522,6 +526,34 @@ public final class PolarixScreen extends Screen {
                         return true;
                     }
                 }
+            } else if (socialPage == 4) {
+                if (socialParty == null && inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
+                    createParty();
+                    return true;
+                }
+                if (socialParty != null && inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
+                    inviteParty();
+                    return true;
+                }
+                if (socialParty != null && inside(mouseX, pageMouseY, socialX + 220, y + 170, 112, 22)) {
+                    leaveParty();
+                    return true;
+                }
+                if (socialParty == null) {
+                    for (int i = 0; i < Math.min(6, socialPartyInvites.size()); i++) {
+                        int rowY = y + 184 + i * 26;
+                        JsonObject invite = socialPartyInvites.get(i).getAsJsonObject();
+                        if (inside(mouseX, pageMouseY, socialX + 170, rowY, 76, 22)) {
+                            respondPartyInvite(string(invite, "id"), true);
+                            return true;
+                        }
+                        if (inside(mouseX, pageMouseY, socialX + 250, rowY, 76, 22)) {
+                            respondPartyInvite(string(invite, "id"), false);
+                            return true;
+                        }
+                    }
+                }
+                return true;
             }
         }
 
@@ -592,7 +624,7 @@ public final class PolarixScreen extends Screen {
                     line(g, "Select a friend to load the conversation.", x, start + 60);
                 }
             }
-            default -> {
+            case 3 -> {
                 heading(g, "Alerts", x, start - 21);
                 for (int i = 0; i < Math.min(12, socialAlerts.size()); i++) {
                     JsonObject alert = socialAlerts.get(i).getAsJsonObject();
@@ -602,6 +634,32 @@ public final class PolarixScreen extends Screen {
                 }
                 if (socialAlerts.isEmpty()) line(g, "You're all caught up.", x, start + 30);
                 line(g, "Click an alert to mark it as read.", x, start + 25 + Math.min(12, socialAlerts.size()) * 25);
+            }
+            case 4 -> {
+                if (socialParty == null) {
+                    heading(g, "Party Invites", x, start - 21);
+                    button(g, x + 220, y + 145, 112, "CREATE PARTY", true);
+                    for (int i = 0; i < Math.min(6, socialPartyInvites.size()); i++) {
+                        JsonObject invite = socialPartyInvites.get(i).getAsJsonObject();
+                        int rowY = y + 184 + i * 26;
+                        String label = string(invite, "senderName") + " • " + string(invite, "partyName");
+                        if (label.length() > 27) label = label.substring(0, 27) + "…";
+                        line(g, label, x, rowY + 6);
+                        button(g, x + 170, rowY, 76, "ACCEPT", true);
+                        button(g, x + 250, rowY, 76, "DECLINE", false);
+                    }
+                    if (socialPartyInvites.isEmpty()) line(g, "No invites. Create a party to invite friends.", x, start + 30);
+                } else {
+                    heading(g, "Party • " + string(socialParty, "name"), x, start - 21);
+                    button(g, x + 220, y + 145, 112, "INVITE FRIEND", true);
+                    button(g, x + 220, y + 170, 112, "LEAVE PARTY", false);
+                    for (int i = 0; i < Math.min(8, socialPartyMembers.size()); i++) {
+                        JsonObject member = socialPartyMembers.get(i).getAsJsonObject();
+                        String label = string(member, "name") + (member.has("leader") && member.get("leader").getAsBoolean() ? "  • LEADER" : "");
+                        line(g, label, x, y + 184 + i * 18);
+                    }
+                    line(g, "Party size: " + socialPartyMembers.size() + "/8", x, y + 184 + Math.min(8, socialPartyMembers.size()) * 18);
+                }
             }
         }
         if (!socialFeedback.isBlank()) line(g, socialFeedback, x, start + 190);
@@ -634,6 +692,15 @@ public final class PolarixScreen extends Screen {
         if (socialPage == 3) {
             PolarixSocialClient.request("notifications", new JsonObject()).thenAccept(result -> {
                 if (result.has("notifications")) socialAlerts = result.getAsJsonArray("notifications");
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+        }
+        if (socialPage == 4) {
+            PolarixSocialClient.request("party", new JsonObject()).thenAccept(result -> {
+                socialParty = result.has("party") && result.get("party").isJsonObject() ? result.getAsJsonObject("party") : null;
+                socialPartyMembers = result.has("members") ? result.getAsJsonArray("members") : new JsonArray();
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+            PolarixSocialClient.request("party_invites", new JsonObject()).thenAccept(result -> {
+                socialPartyInvites = result.has("invites") ? result.getAsJsonArray("invites") : new JsonArray();
             }).exceptionally(error -> { socialFeedback = message(error); return null; });
         }
         JsonObject presence = new JsonObject();
@@ -685,6 +752,45 @@ public final class PolarixScreen extends Screen {
             socialFeedback = "Message sent.";
             lastSocialRefresh = 0L;
             loadMessages();
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void createParty() {
+        PolarixSocialClient.request("create_party", new JsonObject()).thenAccept(result -> {
+            socialFeedback = "Party created. Invite your friends!";
+            lastSocialRefresh = 0L;
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void inviteParty() {
+        if (socialInput == null || socialInput.getValue().isBlank()) {
+            socialFeedback = "Enter a friend's Minecraft username first.";
+            return;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("name", socialInput.getValue().trim());
+        PolarixSocialClient.request("invite_party", payload).thenAccept(result -> {
+            socialFeedback = result.has("message") ? result.get("message").getAsString() : "Party invite sent.";
+            socialInput.setValue("");
+            lastSocialRefresh = 0L;
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void respondPartyInvite(String id, boolean accept) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("inviteId", id);
+        payload.addProperty("accept", accept);
+        PolarixSocialClient.request("respond_party_invite", payload).thenAccept(result -> {
+            socialFeedback = accept ? "Joined the party!" : "Party invite declined.";
+            lastSocialRefresh = 0L;
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void leaveParty() {
+        PolarixSocialClient.request("leave_party", new JsonObject()).thenAccept(result -> {
+            boolean disbanded = result.has("disbanded") && result.get("disbanded").getAsBoolean();
+            socialFeedback = disbanded ? "Party disbanded." : "You left the party.";
+            lastSocialRefresh = 0L;
         }).exceptionally(error -> { socialFeedback = message(error); return null; });
     }
 
