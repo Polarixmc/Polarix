@@ -22,8 +22,8 @@ public final class PolarixScreen extends Screen {
     private int snowIntensity = 2;
     private int menuOpacity = 92;
 
-    private static final String BRAND_SUBTITLE = BRAND_SUBTITLE;
-    private static final String VERSION_LABEL = VERSION_LABEL;
+    private static final String BRAND_SUBTITLE = "FROZEN BEYOND LIMITS";
+    private static final String VERSION_LABEL = "1.21.11  •  FABRIC";
     private static volatile boolean preloaded;
 
     public static void preload() {
