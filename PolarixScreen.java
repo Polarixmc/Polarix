@@ -51,6 +51,10 @@ public final class PolarixScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (selectedTab == 4 && PolarixSocialClient.isConnected()
+                && (lastSocialRefresh == 0L || System.currentTimeMillis() - lastSocialRefresh > 5000L)) {
+            refreshSocialPage();
+        }
         float step = 0.16F;
         openProgress = Math.max(0.0F, Math.min(1.0F, openProgress + (closing ? -step : step)));
         if (closing && openProgress <= 0.0F) {
@@ -94,6 +98,15 @@ public final class PolarixScreen extends Screen {
 
     protected PolarixScreen() {
         super(Component.literal("POLARIX"));
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        socialInput = new EditBox(this.font, 0, 0, 190, 20, Component.literal("Social input"));
+        socialInput.setMaxLength(1000);
+        addRenderableWidget(socialInput);
+        socialInput.setVisible(false);
     }
 
     @Override
