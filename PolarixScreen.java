@@ -21,7 +21,7 @@ public final class PolarixScreen extends Screen {
     private static final int SLOT_SHADOW = 0xFF06172B;
 
     private static final String[] TABS = {
-        "Combat", "Visuals", "HUD", "Modes", "Social", "Settings"
+        "Combat", "Visuals", "HUD", "Modes", "Social", "Settings", "Cosmetics"
     };
 
     private int selectedTab = 1;
@@ -80,6 +80,10 @@ public final class PolarixScreen extends Screen {
     private static boolean fulbright = false;
     private static boolean hitboxes = false;
     private static int gameMode = 0;
+    private int cosmeticsPage = 0;
+    private static String selectedCape = "POLAR";
+    private static boolean capeEnabled = true;
+    private static String selectedCosmetic = "NONE";
 
     public static boolean showKeystrokes() { return hudKeystrokes; }
     public static boolean showFps() { return hudFps; }
@@ -293,6 +297,29 @@ public final class PolarixScreen extends Screen {
                 button(g, x + 230, y + 18, 112, menuOpacity + "%", false);
                 line(g, "Click the value to cycle through 70%, 85%, 92%, 100%.", x, y + 58);
                 line(g, "Menu key: RIGHT SHIFT", x, y + 91);
+            }
+            case 6 -> {
+                heading(g, "Capes & Cosmetics", x, y);
+                button(g, x, y + 20, 104, "CAPES", cosmeticsPage == 0);
+                button(g, x + 112, y + 20, 120, "COSMETICS", cosmeticsPage == 1);
+                if (cosmeticsPage == 0) {
+                    heading(g, "Choose your cape", x, y + 62);
+                    line(g, "Select a design for your player.", x, y + 82);
+                    button(g, x, y + 101, 96, "POLAR", selectedCape.equals("POLAR"));
+                    button(g, x + 104, y + 101, 96, "WAVE", selectedCape.equals("WAVE"));
+                    button(g, x + 208, y + 101, 96, "CLASSIC", selectedCape.equals("CLASSIC"));
+                    line(g, "Cape status", x, y + 141);
+                    button(g, x + 208, y + 134, 112, capeEnabled ? "EQUIPPED" : "DISABLED", capeEnabled);
+                    line(g, "Wave physics will be adjustable in cape settings.", x, y + 174);
+                } else {
+                    heading(g, "Cosmetic slots", x, y + 62);
+                    line(g, "Choose a POLARIX cosmetic style.", x, y + 82);
+                    button(g, x, y + 101, 96, "ICE HALO", selectedCosmetic.equals("ICE HALO"));
+                    button(g, x + 104, y + 101, 96, "AURORA", selectedCosmetic.equals("AURORA"));
+                    button(g, x + 208, y + 101, 96, "FROST", selectedCosmetic.equals("FROST"));
+                    button(g, x, y + 134, 96, "NONE", selectedCosmetic.equals("NONE"));
+                    line(g, "Cosmetic rendering and additional slots are being added.", x, y + 174);
+                }
             }
         }
     }
@@ -578,6 +605,32 @@ public final class PolarixScreen extends Screen {
                 }
                 return true;
             }
+        }
+
+        if (selectedTab == 6) {
+            int cosmeticsX = left + 22;
+            if (inside(mouseX, pageMouseY, cosmeticsX, y + 20, 104, 22)) {
+                cosmeticsPage = 0;
+                tabScroll[selectedTab] = 0;
+                return true;
+            }
+            if (inside(mouseX, pageMouseY, cosmeticsX + 112, y + 20, 120, 22)) {
+                cosmeticsPage = 1;
+                tabScroll[selectedTab] = 0;
+                return true;
+            }
+            if (cosmeticsPage == 0) {
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCape = "POLAR"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCape = "WAVE"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCape = "CLASSIC"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 134, 112, 22)) { capeEnabled = !capeEnabled; return true; }
+            } else {
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 101, 96, 22)) { selectedCosmetic = "ICE HALO"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 104, y + 101, 96, 22)) { selectedCosmetic = "AURORA"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX + 208, y + 101, 96, 22)) { selectedCosmetic = "FROST"; return true; }
+                if (inside(mouseX, pageMouseY, cosmeticsX, y + 134, 96, 22)) { selectedCosmetic = "NONE"; return true; }
+            }
+            return true;
         }
 
         if (selectedTab == 5 && inside(mouseX, pageMouseY, x, y + 18, 112, 22)) {
@@ -876,6 +929,7 @@ public final class PolarixScreen extends Screen {
             case 3 -> 80;
             case 4 -> 300;
             case 5 -> 250;
+            case 6 -> 90;
             default -> 0;
         };
     }
