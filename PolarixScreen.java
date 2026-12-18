@@ -450,6 +450,18 @@ public final class PolarixScreen extends Screen {
                 sendFriendRequest();
                 return true;
             }
+            if (socialPage == 0 && inside(mouseX, pageMouseY, socialX + 220, y + 170, 112, 22)
+                    && !selectedFriendUuid.isBlank()) {
+                JsonObject payload = new JsonObject();
+                payload.addProperty("uuid", selectedFriendUuid);
+                PolarixSocialClient.request("remove_friend", payload).thenAccept(result -> {
+                    socialFeedback = "Friend removed.";
+                    selectedFriendUuid = "";
+                    selectedFriendName = "";
+                    lastSocialRefresh = 0L;
+                }).exceptionally(error -> { socialFeedback = message(error); return null; });
+                return true;
+            }
             if (socialPage == 0) {
                 if (inside(mouseX, pageMouseY, socialX, y + 184, 205, 22)) {
                     int row = socialRowAt(pageMouseY, y + 184, socialFriends.size());
@@ -527,21 +539,21 @@ public final class PolarixScreen extends Screen {
         }
         switch (socialPage) {
             case 0 -> {
-                heading(g, "Your Friends", x, start);
+                heading(g, "Your Friends", x, start - 21);
                 button(g, x + 220, y + 145, 112, "ADD FRIEND", false);
-                line(g, "Select a friend to choose who to message.", x, start + 23);
+                if (!selectedFriendUuid.isBlank()) button(g, x + 220, y + 170, 112, "REMOVE FRIEND", false);
                 for (int i = 0; i < Math.min(12, socialFriends.size()); i++) {
                     JsonObject friend = socialFriends.get(i).getAsJsonObject();
                     String name = string(friend, "minecraft_name");
                     String presence = friend.has("presence") && friend.get("presence").isJsonObject()
                             ? string(friend.getAsJsonObject("presence"), "status") : "offline";
-                    button(g, x, start + 47 + i * 25, 205, name + "  •  " + presence,
+                    button(g, x, y + 184 + i * 25, 205, name + "  •  " + presence,
                             string(friend, "minecraft_uuid").equals(selectedFriendUuid));
                 }
-                if (socialFriends.isEmpty()) line(g, "No friends yet. Enter a username above and add one.", x, start + 50);
+                if (socialFriends.isEmpty()) line(g, "No friends yet. Enter a username above and add one.", x, y + 184);
             }
             case 1 -> {
-                heading(g, "Incoming Requests", x, start);
+                heading(g, "Incoming Requests", x, start - 21);
                 for (int i = 0; i < Math.min(10, socialIncoming.size()); i++) {
                     JsonObject request = socialIncoming.get(i).getAsJsonObject();
                     int rowY = start + 25 + i * 26;
@@ -553,11 +565,10 @@ public final class PolarixScreen extends Screen {
                 line(g, "Outgoing: " + socialOutgoing.size(), x, start + 25 + Math.min(10, socialIncoming.size()) * 26);
             }
             case 2 -> {
-                heading(g, selectedFriendName.isBlank() ? "Messages" : "Chat • " + selectedFriendName, x, start);
-                line(g, "Choose a friend:", x, start + 23);
+                heading(g, selectedFriendName.isBlank() ? "Messages" : "Chat • " + selectedFriendName, x, start - 21);
                 for (int i = 0; i < Math.min(4, socialFriends.size()); i++) {
                     JsonObject friend = socialFriends.get(i).getAsJsonObject();
-                    button(g, x + i * 82, start + 29, 78, string(friend, "minecraft_name"),
+                    button(g, x + i * 82, y + 166, 78, string(friend, "minecraft_name"),
                             string(friend, "minecraft_uuid").equals(selectedFriendUuid));
                 }
                 if (!selectedFriendUuid.isBlank()) {
@@ -574,7 +585,7 @@ public final class PolarixScreen extends Screen {
                 }
             }
             default -> {
-                heading(g, "Alerts", x, start);
+                heading(g, "Alerts", x, start - 21);
                 for (int i = 0; i < Math.min(12, socialAlerts.size()); i++) {
                     JsonObject alert = socialAlerts.get(i).getAsJsonObject();
                     String kind = string(alert, "kind").replace('_', ' ');

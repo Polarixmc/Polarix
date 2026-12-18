@@ -134,7 +134,12 @@ public final class PolarixSocialClient {
     public static void logout() {
         WORKER.submit(() -> {
             try {
-                if (token != null) post("logout", new JsonObject(), token);
+                if (token != null) {
+                    JsonObject offline = new JsonObject();
+                    offline.addProperty("status", "offline");
+                    post("presence", offline, token);
+                    post("logout", new JsonObject(), token);
+                }
             } catch (Exception ignored) {
             } finally {
                 token = null;
