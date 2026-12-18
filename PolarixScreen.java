@@ -3,6 +3,10 @@ package gg.arkogtag.polarix;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.EditBox;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -26,6 +30,16 @@ public final class PolarixScreen extends Screen {
     private boolean closing = false;
     private int[] tabScroll = new int[TABS.length];
     private int socialPage = 0;
+    private EditBox socialInput;
+    private volatile JsonArray socialFriends = new JsonArray();
+    private volatile JsonArray socialIncoming = new JsonArray();
+    private volatile JsonArray socialOutgoing = new JsonArray();
+    private volatile JsonArray socialMessages = new JsonArray();
+    private volatile JsonArray socialAlerts = new JsonArray();
+    private volatile String socialFeedback = "Connect to load your POLARIX Social data.";
+    private String selectedFriendUuid = "";
+    private String selectedFriendName = "";
+    private long lastSocialRefresh = 0L;
 
     public void closeAnimated() {
         closing = true;
@@ -159,6 +173,16 @@ public final class PolarixScreen extends Screen {
         graphics.drawString(this.font, "Made by @Arkogtag", left + 20, top + panelHeight - 23, 0xFF9EDCFF, false);
         graphics.drawString(this.font, "RIGHT SHIFT  •  CLOSE", left + panelWidth - 137, top + panelHeight - 23, 0xFF79BFE8, false);
 
+        if (selectedTab == 4 && socialInput != null) {
+            int inputY = top + 109 + 145 - tabScroll[selectedTab];
+            socialInput.setX(left + 22);
+            socialInput.setY(inputY);
+            socialInput.setVisible(socialPage == 0 || socialPage == 2);
+            if (socialPage == 0) socialInput.setHint(Component.literal("Minecraft username"));
+            else if (socialPage == 2) socialInput.setHint(Component.literal("Write a message"));
+        } else if (socialInput != null) {
+            socialInput.setVisible(false);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         pose.popMatrix();
     }
@@ -234,29 +258,8 @@ public final class PolarixScreen extends Screen {
                 if (!PolarixSocialClient.lastError().isBlank()) {
                     line(g, PolarixSocialClient.lastError(), x, y + 132);
                 }
-                switch (socialPage) {
-                    case 0 -> {
-                        heading(g, "Friends", x, y + 108);
-                        line(g, "Your POLARIX friends will appear here.", x, y + 132);
-                        line(g, "Friend list and live presence need the online service.", x, y + 153);
-                    }
-                    case 1 -> {
-                        heading(g, "Friend Requests", x, y + 108);
-                        line(g, "Incoming and outgoing requests will appear here.", x, y + 132);
-                        line(g, "Requests are not active until the service is connected.", x, y + 153);
-                    }
-                    case 2 -> {
-                        heading(g, "Private Messages", x, y + 108);
-                        line(g, "Cross-server conversations will appear here.", x, y + 132);
-                        line(g, "Message delivery requires the hosted service.", x, y + 153);
-                    }
-                    default -> {
-                        heading(g, "Notifications & Invites", x, y + 108);
-                        line(g, "Friend alerts and game invites will appear here.", x, y + 132);
-                        line(g, "Notifications require an online connection.", x, y + 153);
-                    }
-                }
-                line(g, "No separate POLARIX password or account.", x, y + 183);
+                drawSocialPage(g, x, y);
+                line(g, "No separate POLARIX password or account.", x, y + 295);
             }
             case 5 -> {
                 heading(g, "Settings", x, y);
@@ -427,9 +430,8 @@ public final class PolarixScreen extends Screen {
 
         if (selectedTab == 4) {
             if (inside(mouseX, pageMouseY, x, y + 84, 112, 22)) {
-                if (!PolarixSocialClient.isConnected() && !PolarixSocialClient.isConnecting()) {
-                    PolarixSocialClient.connect();
-                }
+                if (PolarixSocialClient.isConnected()) PolarixSocialClient.logout();
+                else if (!PolarixSocialClient.isConnecting()) PolarixSocialClient.connect();
                 return true;
             }
             int socialX = left + 22;
@@ -438,8 +440,62 @@ public final class PolarixScreen extends Screen {
                     if (inside(mouseX, pageMouseY, socialX + i * 82, y + 20, 76, 22)) {
                         socialPage = i;
                         tabScroll[selectedTab] = 0;
+                        lastSocialRefresh = 0L;
+                        if (socialInput != null) socialInput.setValue("");
                         return true;
                     }
+                }
+            }
+            if (socialPage == 0 && inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
+                sendFriendRequest();
+                return true;
+            }
+            if (socialPage == 0) {
+                int row = socialRowAt(pageMouseY, y + 172, socialFriends.size());
+                if (row >= 0) {
+                    JsonObject friend = socialFriends.get(row).getAsJsonObject();
+                    selectedFriendUuid = string(friend, "minecraft_uuid");
+                    selectedFriendName = string(friend, "minecraft_name");
+                    socialFeedback = "Selected " + selectedFriendName + ". Open Messages to chat.";
+                    return true;
+                }
+            } else if (socialPage == 1) {
+                int row = socialRowAt(pageMouseY, y + 145, socialIncoming.size());
+                if (row >= 0) {
+                    JsonObject request = socialIncoming.get(row).getAsJsonObject();
+                    respondToRequest(string(request, "id"), true);
+                    return true;
+                }
+                int declineRow = socialRowAt(pageMouseY, y + 145, socialIncoming.size(), socialX + 235);
+                if (declineRow >= 0) {
+                    JsonObject request = socialIncoming.get(declineRow).getAsJsonObject();
+                    respondToRequest(string(request, "id"), false);
+                    return true;
+                }
+            } else if (socialPage == 2) {
+                if (inside(mouseX, pageMouseY, socialX + 220, y + 145, 112, 22)) {
+                    sendSocialMessage();
+                    return true;
+                }
+                int row = socialRowAt(pageMouseY, y + 120, socialFriends.size());
+                if (row >= 0) {
+                    JsonObject friend = socialFriends.get(row).getAsJsonObject();
+                    selectedFriendUuid = string(friend, "minecraft_uuid");
+                    selectedFriendName = string(friend, "minecraft_name");
+                    loadMessages();
+                    return true;
+                }
+            } else if (socialPage == 3) {
+                int row = socialRowAt(pageMouseY, y + 145, socialAlerts.size());
+                if (row >= 0) {
+                    JsonObject alert = socialAlerts.get(row).getAsJsonObject();
+                    if (!alert.has("read_at") || alert.get("read_at").isJsonNull()) {
+                        JsonObject payload = new JsonObject();
+                        payload.addProperty("id", string(alert, "id"));
+                        PolarixSocialClient.request("mark_notification_read", payload);
+                        lastSocialRefresh = 0L;
+                    }
+                    return true;
                 }
             }
         }
@@ -457,13 +513,176 @@ public final class PolarixScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private void drawSocialPage(GuiGraphics g, int x, int y) {
+        int start = y + 137;
+        if (!PolarixSocialClient.isConnected()) {
+            line(g, "Connect your Minecraft account to use Social.", x, start);
+            line(g, "Then add friends by their Minecraft username.", x, start + 22);
+            return;
+        }
+        switch (socialPage) {
+            case 0 -> {
+                heading(g, "Your Friends", x, start);
+                button(g, x + 220, y + 145, 112, "ADD FRIEND", false);
+                line(g, "Select a friend to choose who to message.", x, start + 23);
+                for (int i = 0; i < Math.min(12, socialFriends.size()); i++) {
+                    JsonObject friend = socialFriends.get(i).getAsJsonObject();
+                    String name = string(friend, "minecraft_name");
+                    String presence = friend.has("presence") && friend.get("presence").isJsonObject()
+                            ? string(friend.getAsJsonObject("presence"), "status") : "offline";
+                    button(g, x, start + 47 + i * 25, 205, name + "  •  " + presence,
+                            string(friend, "minecraft_uuid").equals(selectedFriendUuid));
+                }
+                if (socialFriends.isEmpty()) line(g, "No friends yet. Enter a username above and add one.", x, start + 50);
+            }
+            case 1 -> {
+                heading(g, "Incoming Requests", x, start);
+                for (int i = 0; i < Math.min(10, socialIncoming.size()); i++) {
+                    JsonObject request = socialIncoming.get(i).getAsJsonObject();
+                    int rowY = start + 25 + i * 26;
+                    line(g, string(request, "name"), x, rowY + 6);
+                    button(g, x + 170, rowY, 76, "ACCEPT", true);
+                    button(g, x + 250, rowY, 76, "DECLINE", false);
+                }
+                if (socialIncoming.isEmpty()) line(g, "No incoming requests.", x, start + 30);
+                line(g, "Outgoing: " + socialOutgoing.size(), x, start + 25 + Math.min(10, socialIncoming.size()) * 26);
+            }
+            case 2 -> {
+                heading(g, selectedFriendName.isBlank() ? "Messages" : "Chat • " + selectedFriendName, x, start);
+                line(g, "Choose a friend:", x, start + 23);
+                for (int i = 0; i < Math.min(4, socialFriends.size()); i++) {
+                    JsonObject friend = socialFriends.get(i).getAsJsonObject();
+                    button(g, x + i * 82, start + 29, 78, string(friend, "minecraft_name"),
+                            string(friend, "minecraft_uuid").equals(selectedFriendUuid));
+                }
+                if (!selectedFriendUuid.isBlank()) {
+                    for (int i = 0; i < Math.min(5, socialMessages.size()); i++) {
+                        JsonObject message = socialMessages.get(i).getAsJsonObject();
+                        String author = string(message, "sender_uuid").equals(selectedFriendUuid) ? selectedFriendName : "You";
+                        String body = string(message, "body");
+                        if (body.length() > 42) body = body.substring(0, 42) + "…";
+                        line(g, author + ": " + body, x, start + 60 + i * 15);
+                    }
+                    button(g, x + 220, y + 145, 112, "SEND", true);
+                } else {
+                    line(g, "Select a friend to load the conversation.", x, start + 60);
+                }
+            }
+            default -> {
+                heading(g, "Alerts", x, start);
+                for (int i = 0; i < Math.min(12, socialAlerts.size()); i++) {
+                    JsonObject alert = socialAlerts.get(i).getAsJsonObject();
+                    String kind = string(alert, "kind").replace('_', ' ');
+                    boolean unread = !alert.has("read_at") || alert.get("read_at").isJsonNull();
+                    button(g, x, start + 25 + i * 25, 310, (unread ? "• " : "") + kind, unread);
+                }
+                if (socialAlerts.isEmpty()) line(g, "You're all caught up.", x, start + 30);
+                line(g, "Click an alert to mark it as read.", x, start + 25 + Math.min(12, socialAlerts.size()) * 25);
+            }
+        }
+        if (!socialFeedback.isBlank()) line(g, socialFeedback, x, start + 190);
+    }
+
+    private static String string(JsonObject object, String key) {
+        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
+    }
+
+    private int socialRowAt(double mouseY, int firstY, int count) {
+        return socialRowAt(mouseY, firstY, count, (this.width - panelWidth()) / 2 + 22);
+    }
+
+    private int socialRowAt(double mouseY, int firstY, int count, int x) {
+        if (mouseY < firstY || x > 0 && x != (this.width - panelWidth()) / 2 + 22) {
+            int offset = x == (this.width - panelWidth()) / 2 + 22 ? 0 : 1;
+            if (offset == 0) return -1;
+        }
+        int row = (int) ((mouseY - firstY) / 25.0);
+        return row >= 0 && row < count ? row : -1;
+    }
+
+    private void refreshSocialPage() {
+        lastSocialRefresh = System.currentTimeMillis();
+        if (socialPage == 0 || socialPage == 2) {
+            PolarixSocialClient.request("friends", new JsonObject()).thenAccept(result -> {
+                if (result.has("friends")) socialFriends = result.getAsJsonArray("friends");
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+        }
+        if (socialPage == 1) {
+            PolarixSocialClient.request("requests", new JsonObject()).thenAccept(result -> {
+                socialIncoming = result.has("incoming") ? result.getAsJsonArray("incoming") : new JsonArray();
+                socialOutgoing = result.has("outgoing") ? result.getAsJsonArray("outgoing") : new JsonArray();
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+        }
+        if (socialPage == 2 && !selectedFriendUuid.isBlank()) loadMessages();
+        if (socialPage == 3) {
+            PolarixSocialClient.request("notifications", new JsonObject()).thenAccept(result -> {
+                if (result.has("notifications")) socialAlerts = result.getAsJsonArray("notifications");
+            }).exceptionally(error -> { socialFeedback = message(error); return null; });
+        }
+        JsonObject presence = new JsonObject();
+        presence.addProperty("status", "online");
+        PolarixSocialClient.request("presence", presence).exceptionally(error -> null);
+    }
+
+    private void loadMessages() {
+        if (selectedFriendUuid.isBlank()) return;
+        JsonObject payload = new JsonObject();
+        payload.addProperty("withUuid", selectedFriendUuid);
+        PolarixSocialClient.request("messages", payload).thenAccept(result -> {
+            if (result.has("messages")) socialMessages = result.getAsJsonArray("messages");
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void sendFriendRequest() {
+        if (socialInput == null || socialInput.getValue().isBlank()) {
+            socialFeedback = "Enter a Minecraft username first.";
+            return;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("name", socialInput.getValue().trim());
+        PolarixSocialClient.request("send_request", payload).thenAccept(result -> {
+            socialFeedback = result.has("message") ? result.get("message").getAsString() : "Friend request sent.";
+            socialInput.setValue("");
+            lastSocialRefresh = 0L;
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void respondToRequest(String id, boolean accept) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("requestId", id);
+        payload.addProperty("accept", accept);
+        PolarixSocialClient.request("respond_request", payload).thenAccept(result -> {
+            socialFeedback = accept ? "Friend request accepted." : "Friend request declined.";
+            lastSocialRefresh = 0L;
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private void sendSocialMessage() {
+        if (selectedFriendUuid.isBlank()) { socialFeedback = "Choose a friend first."; return; }
+        if (socialInput == null || socialInput.getValue().isBlank()) { socialFeedback = "Type a message first."; return; }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("receiverUuid", selectedFriendUuid);
+        payload.addProperty("body", socialInput.getValue().trim());
+        PolarixSocialClient.request("send_message", payload).thenAccept(result -> {
+            socialInput.setValue("");
+            socialFeedback = "Message sent.";
+            lastSocialRefresh = 0L;
+            loadMessages();
+        }).exceptionally(error -> { socialFeedback = message(error); return null; });
+    }
+
+    private String message(Throwable error) {
+        Throwable cause = error.getCause() == null ? error : error.getCause();
+        return cause.getMessage() == null ? "Social request failed." : cause.getMessage();
+    }
+
     private int maxScrollForTab(int tab) {
         return switch (tab) {
             case 0 -> 110;
             case 1 -> 70;
             case 2 -> 100;
             case 3 -> 80;
-            case 4 -> 75;
+            case 4 -> 300;
             case 5 -> 90;
             default -> 0;
         };
@@ -490,7 +709,7 @@ public final class PolarixScreen extends Screen {
     }
 
     private int panelHeight() {
-        return Math.min(286, Math.max(180, this.height - 16));
+        return Math.min(360, Math.max(220, this.height - 16));
     }
 
     private boolean inside(double mx, double my, int x, int y, int w, int h) {
