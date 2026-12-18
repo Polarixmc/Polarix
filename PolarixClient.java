@@ -28,7 +28,6 @@ public final class PolarixClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof TitleScreen) {
                 ScreenEvents.afterBackground(screen).register(PolarixClient::renderTitleFrost);
-                ScreenEvents.afterRender(screen).register(PolarixClient::renderTitleBrand);
             }
         });
 
@@ -61,15 +60,10 @@ public final class PolarixClient implements ClientModInitializer {
                 graphics.fill(x, y, x + 2, y + 2, 0xBFEAF8FF);
             }
         }
-    }
 
-    private static void renderTitleBrand(Screen screen, GuiGraphics graphics,
-                                         int mouseX, int mouseY, float tickDelta) {
-        int width = screen.width;
-        int top = screen.height - 25;
         int barWidth = Math.min(230, Math.max(120, width - 24));
         int left = (width - barWidth) / 2;
-
+        int top = height - 25;
         graphics.fill(left, top, left + barWidth, top + 15, 0x99304F6B);
         graphics.fill(left, top, left + barWidth, top + 1, 0xFF79CFFF);
         graphics.drawCenteredString(screen.getFont(), "P O L A R I X  •  FROSTED CLIENT",
