@@ -25,12 +25,21 @@ public final class PolarixScreen extends Screen {
     private static boolean hudFps = true;
     private static boolean hudCoordinates = false;
     private static boolean combatInfo = true;
+    private static boolean armorDurability = true;
+    private static boolean potionTimers = true;
+    private static boolean customCrosshair = false;
+    private static boolean fulbright = false;
+    private static boolean hitboxes = false;
     private static int gameMode = 0;
 
     public static boolean showKeystrokes() { return hudKeystrokes; }
     public static boolean showFps() { return hudFps; }
     public static boolean showCoordinates() { return hudCoordinates; }
     public static boolean showCombatInfo() { return combatInfo; }
+    public static boolean showArmorDurability() { return armorDurability; }
+    public static boolean showPotionTimers() { return potionTimers; }
+    public static boolean showCustomCrosshair() { return customCrosshair; }
+    public static boolean showHitboxes() { return hitboxes; }
 
     private static final String BRAND_SUBTITLE = "FROZEN BEYOND LIMITS";
     private static final String VERSION_LABEL = "1.21.11  •  FABRIC";
@@ -110,6 +119,10 @@ public final class PolarixScreen extends Screen {
                 line(g, "Armor status", x, y + 25);
                 button(g, x + 230, y + 18, 112, combatInfo ? "ON" : "OFF", combatInfo);
                 line(g, "Shows your armor points and active effect count.", x, y + 58);
+                line(g, "Armor durability HUD", x, y + 91);
+                button(g, x + 230, y + 84, 112, armorDurability ? "ON" : "OFF", armorDurability);
+                line(g, "Potion timers HUD", x, y + 124);
+                button(g, x + 230, y + 117, 112, potionTimers ? "ON" : "OFF", potionTimers);
                 line(g, "Informational only — no unfair combat automation.", x, y + 76);
             }
             case 1 -> {
@@ -118,7 +131,11 @@ public final class PolarixScreen extends Screen {
                 button(g, x + 230, y + 18, 112, snowEnabled ? "ON" : "OFF", snowEnabled);
                 line(g, "Snow amount", x, y + 58);
                 button(g, x + 230, y + 51, 112, intensityName(), false);
-                line(g, "Snow is decorative and does not affect gameplay.", x, y + 91);
+                line(g, "Fulbright (brightens the world)", x, y + 91);
+                button(g, x + 230, y + 84, 112, fulbright ? "ON" : "OFF", fulbright);
+                line(g, "Custom crosshair", x, y + 124);
+                button(g, x + 230, y + 117, 112, customCrosshair ? "ON" : "OFF", customCrosshair);
+                line(g, "Hitboxes: use Minecraft's F3 + B debug toggle.", x, y + 157);
             }
             case 2 -> {
                 heading(g, "HUD", x, y);
@@ -238,11 +255,26 @@ public final class PolarixScreen extends Screen {
             return true;
         }
 
+        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+            armorDurability = !armorDurability;
+            return true;
+        }
+        if (selectedTab == 0 && inside(mouseX, mouseY, x, y + 117, 112, 22)) {
+            potionTimers = !potionTimers;
+            return true;
+        }
+
         if (selectedTab == 1) {
             if (inside(mouseX, mouseY, x, y + 18, 112, 22)) {
                 snowEnabled = !snowEnabled;
             } else if (inside(mouseX, mouseY, x, y + 51, 112, 22)) {
                 snowIntensity = snowIntensity % 3 + 1;
+            } else if (inside(mouseX, mouseY, x, y + 84, 112, 22)) {
+                fulbright = !fulbright;
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                mc.options.gamma().set(fulbright ? 16.0 : 1.0);
+            } else if (inside(mouseX, mouseY, x, y + 117, 112, 22)) {
+                customCrosshair = !customCrosshair;
             } else {
                 return super.mouseClicked(event, doubleClick);
             }

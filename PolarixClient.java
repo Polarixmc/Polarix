@@ -81,6 +81,52 @@ public final class PolarixClient implements ClientModInitializer {
             g.drawString(mc.font, coords, 13, mc.getWindow().getGuiScaledHeight() - 19, white, false);
         }
 
+        if (PolarixScreen.showCustomCrosshair()) {
+            int cx = mc.getWindow().getGuiScaledWidth() / 2;
+            int cy = mc.getWindow().getGuiScaledHeight() / 2;
+            int color = 0xFFEAF8FF;
+            g.fill(cx - 7, cy, cx - 2, cy + 1, color);
+            g.fill(cx + 2, cy, cx + 7, cy + 1, color);
+            g.fill(cx, cy - 7, cx + 1, cy - 2, color);
+            g.fill(cx, cy + 2, cx + 1, cy + 7, color);
+        }
+
+        if (PolarixScreen.showArmorDurability()) {
+            var armorItems = mc.player.getInventory().armor;
+            String[] slots = {"BOOTS", "LEGS", "CHEST", "HELM"};
+            int y = 132;
+            for (int i = 0; i < armorItems.size(); i++) {
+                var stack = armorItems.get(i);
+                if (stack.isEmpty()) continue;
+                int max = stack.getMaxDamage();
+                int remaining = max > 0 ? max - stack.getDamageValue() : 0;
+                int percent = max > 0 ? Math.max(0, remaining * 100 / max) : 100;
+                int color = percent > 60 ? 0xFF72E6B0 : percent > 25 ? 0xFFFFD166 : 0xFFFF7777;
+                String label = slots[i] + "  " + (max > 0 ? remaining + " / " + max : "UNBREAKABLE");
+                g.fill(8, y, 151, y + 22, 0xA90A2945);
+                g.drawString(mc.font, label, 13, y + 3, white, false);
+                g.fill(13, y + 15, 145, y + 18, 0x884D6A80);
+                g.fill(13, y + 15, 13 + (132 * percent / 100), y + 18, color);
+                y += 25;
+            }
+        }
+
+        if (PolarixScreen.showPotionTimers()) {
+            int y = 10;
+            int x = 164;
+            for (var effect : mc.player.getActiveEffects()) {
+                String name = effect.getEffect().value().getDisplayName().getString();
+                int ticks = effect.getDuration();
+                String timer = String.format(java.util.Locale.ROOT, "%d:%02d", ticks / 1200, (ticks / 20) % 60);
+                String level = effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "";
+                String label = name + level + "  " + timer;
+                int width = mc.font.width(label);
+                g.fill(x, y, x + width + 10, y + 15, 0xA90A2945);
+                g.drawString(mc.font, label, x + 5, y + 4, muted, false);
+                y += 18;
+            }
+        }
+
         if (PolarixScreen.showCombatInfo()) {
             String armor = "ARMOR  " + mc.player.getArmorValue();
             String effects = "EFFECTS  " + mc.player.getActiveEffects().size();
